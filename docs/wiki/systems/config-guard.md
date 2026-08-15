@@ -54,7 +54,7 @@ Run `./deploy.sh` from the repository root for audit mode, or `./deploy.sh --mod
 1. Validates the selected mode before building or changing host state.
 2. Builds and installs the release binary to `~/.cargo/bin/config-guard`.
 3. Requires `HOME=/home/osso`, then uses one pooled `authsudo` invocation for the protected installation phase. That phase stops the existing service, installs `config/osso.toml` to `/home/osso/.config/config-guard/config.toml` as `osso:osso` with mode `0600`, and restores service availability if a later installation step fails. Stopping first prevents the enforcing daemon from blocking replacement of its own policy.
-4. The same privileged phase installs the audit or guard unit under `/etc/systemd/system/config-guard.service`, reloads systemd, enables it at boot, and restarts it in the selected mode. The guard unit wants `secrets-broker.service`; the audit unit has no such dependency. Both scopes explicitly include `~/.ssh` and `~/.kube`; monitoring scope remains distinct from policy ownership, with `~/.kube` owned by `kubectl` and `flux` listed as an explicit allowed subject.
+4. The same privileged phase installs the audit or guard unit under `/etc/systemd/system/config-guard.service`, reloads systemd, enables it at boot, and restarts it in the selected mode. The guard unit wants `secrets-broker.service`; the audit unit has no such dependency. Both scopes explicitly include `~/.ssh` and `~/.kube`; monitoring scope remains distinct from policy ownership, with `~/.kube` owned by `kubectl` and `flux` and `k9s` listed as explicit allowed subjects.
 5. Keeps the build and post-restart health checks unprivileged.
 6. Relies on `Type=notify`: `systemctl restart` does not complete until the daemon sends `READY=1`, which happens only after all monitoring marks are installed. Guard's `ExecStartPost` creates `/run/config-guard/enforcing` only after that readiness point; audit has no marker step.
 7. Waits six additional seconds, then verifies boot enablement, active state, `Type=notify`, the selected-mode `ExecStart`, a nonzero main PID, zero restarts, and marker presence in guard mode or absence in audit mode.
@@ -63,13 +63,14 @@ Deployment fails if any bounded post-restart check fails. This proves initialize
 
 ### Verified deployment state
 
-`verified: 2026-08-14`
+`verified: 2026-08-15`
 
-- Deployed revision: `e4dea7e13455e95d4b585c51cd7b7b893066c462`.
-- `config-guard.service` is active and running in guard mode after one intentional restart; `MainPID=132425`, `NRestarts=0`, and `/run/config-guard/enforcing` is present.
-- Installed policy SHA-256 is `c300e711cc94ed8a9cab62af1fccbd643e85f6e241187f6a9da1cafcd4531196`, matching the source policy; the installed policy contains `/home/osso/.config/curseforge`.
-- Privileged root integration `guard_denies_strict_non_owner_without_prompt_fallback` passed `1/1`.
-- The full non-root runner passed; 18 privileged tests were ignored in that run.
+- Deployed behavior commit: `342961b1549124bad14904723b9ab7e18fceb1e0`.
+- `config-guard.service` is active and running in guard mode with `Type=notify`, `MainPID=4067427`, `NRestarts=0`, and `/run/config-guard/enforcing` present. This replaced the prior `MainPID=132425`.
+- Source and installed policy SHA-256 are both `0df6e1b22e4cfea7a363727e6ec3d81178c43ce7a3652d6818613c366a531b66`; the installed policy explicitly allows `flux` and `k9s` for `/home/osso/.kube` while retaining `kubectl` as owner.
+- An actual `k9s --readonly` startup under `strace` opened `/home/osso/.kube/config` and 130 cache paths (131 `.kube` accesses total). The service journal since restart contains no `exe=k9s FORBID` entries.
+- `run-tests.sh` passed formatting, clippy, and all non-root tests; 18 privileged tests were ignored in this run. Readability reported `tests/config_file.rs` at 759 lines against a 750-line limit after this test addition.
+- Historical privileged proof from the prior deployment: `guard_denies_strict_non_owner_without_prompt_fallback` passed `1/1`; that result is not a current privileged-test run.
 
 ## Service verification
 

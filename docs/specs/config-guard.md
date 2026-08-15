@@ -124,13 +124,14 @@ CLI and deployment:
 
 ## Verified deployment state
 
-`verified: 2026-08-14`
+`verified: 2026-08-15`
 
-- Deployed revision: `e4dea7e13455e95d4b585c51cd7b7b893066c462`.
-- `config-guard.service` is active and running in guard mode after one intentional restart; `MainPID=132425`, `NRestarts=0`, and `/run/config-guard/enforcing` is present.
-- Installed policy SHA-256 is `c300e711cc94ed8a9cab62af1fccbd643e85f6e241187f6a9da1cafcd4531196`, matching the source policy; the installed policy contains `/home/osso/.config/curseforge`.
-- Privileged root integration `guard_denies_strict_non_owner_without_prompt_fallback` passed `1/1`.
-- The full non-root runner passed; 18 privileged tests were ignored in that run.
+- Deployed behavior commit: `342961b1549124bad14904723b9ab7e18fceb1e0`.
+- `config-guard.service` is active and running in guard mode with `Type=notify`, `MainPID=4067427`, `NRestarts=0`, and `/run/config-guard/enforcing` present. This replaced the prior `MainPID=132425`.
+- Source and installed policy SHA-256 are both `0df6e1b22e4cfea7a363727e6ec3d81178c43ce7a3652d6818613c366a531b66`; the installed policy explicitly allows `flux` and `k9s` for `/home/osso/.kube` while retaining `kubectl` as owner.
+- An actual `k9s --readonly` startup under `strace` opened `/home/osso/.kube/config` and 130 cache paths (131 `.kube` accesses total). The service journal since restart contains no `exe=k9s FORBID` entries.
+- `run-tests.sh` passed formatting, clippy, and all non-root tests; 18 privileged tests were ignored in this run. Readability reported `tests/config_file.rs` at 759 lines against a 750-line limit after this test addition.
+- Historical privileged proof from the prior deployment: `guard_denies_strict_non_owner_without_prompt_fallback` passed `1/1`; that result is not a current privileged-test run.
 
 ## How it works
 
