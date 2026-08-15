@@ -456,7 +456,7 @@ allowed_subjects = [
 [[owned_paths]]
 path = "/home/osso/.kube"
 owner = "kubectl"
-allowed_subjects = ["flux"]
+allowed_subjects = ["flux", "k9s"]
 
 [[shared_paths]]
 path = "/home/osso/.config/git"

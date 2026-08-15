@@ -47,7 +47,7 @@ Audit and guard runtime:
 - [x] Canonicalize configured roots and exclusions before monitoring so scope filtering is independent of the service working directory and `..` spelling.
 - [x] Expand configured roots with resolved direct symlink targets under `$HOME/.config` so logical configuration trees remain monitored across mount boundaries.
 - [x] Include `$HOME/.ssh` and `$HOME/.kube` in both deployed audit and guard monitoring scopes.
-- [x] Keep `$HOME/.kube` owned by `kubectl` with `flux` as an explicit allowed subject; monitoring scope does not grant ownership.
+- [x] Keep `$HOME/.kube` owned by `kubectl` with `flux` and `k9s` as explicit allowed subjects; monitoring scope does not grant ownership.
 - [x] In audit mode, use mount notifications plus root/exclusion filtering so existing and future descendants on each marked mount are covered without recursive-mark races.
 - [x] Document that submounts created after startup require a Config Guard restart because `FAN_MARK_MOUNT` does not follow later mounts.
 - [x] Reject unsupported fanotify metadata versions instead of parsing an unknown ABI.

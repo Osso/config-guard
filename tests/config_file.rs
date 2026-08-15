@@ -43,6 +43,26 @@ fn osso_config_allows_flux_to_read_kube_config() {
 }
 
 #[test]
+fn osso_config_allows_k9s_to_read_kube_config_and_write_discovery_cache() {
+    let policy = Policy::new(parse_osso_config());
+
+    for (path, access) in [
+        (
+            "/home/osso/.kube/config",
+            config_guard::policy::AccessKind::Read,
+        ),
+        (
+            "/home/osso/.kube/cache/discovery/do-nyc1-gc-kubernetes/serverresources.json",
+            config_guard::policy::AccessKind::Write,
+        ),
+    ] {
+        let decision = policy.decide(&subject("k9s"), path, access);
+
+        assert_eq!(decision, Decision::Allow, "k9s should access {path}");
+    }
+}
+
+#[test]
 fn osso_config_allows_git_to_read_tracked_credential_trees() {
     let policy = Policy::new(parse_osso_config());
 
