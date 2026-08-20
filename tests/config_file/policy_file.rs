@@ -51,6 +51,42 @@ fn osso_config_allows_incident_readers_to_read_only_exact_policy_file() {
 }
 
 #[test]
+fn osso_config_allows_claude_memory_to_read_only_openrouter_config() {
+    let policy = Policy::new(parse_osso_config());
+    let openrouter_config = "/home/osso/.config/openrouter/config.toml";
+
+    assert_eq!(
+        policy.decide(
+            &subject("claude-memory"),
+            openrouter_config,
+            config_guard::policy::AccessKind::Read,
+        ),
+        Decision::Allow,
+    );
+
+    assert!(matches!(
+        policy.decide(
+            &subject("claude-memory"),
+            openrouter_config,
+            config_guard::policy::AccessKind::Write,
+        ),
+        Decision::Prompt {
+            reason: DecisionReason::CrossOwnerWrite,
+            ..
+        }
+    ));
+
+    assert!(matches!(
+        policy.decide(
+            &subject("claude-memory"),
+            "/home/osso/.config/gcloud/configurations/config_default",
+            config_guard::policy::AccessKind::Read,
+        ),
+        Decision::Prompt { .. }
+    ));
+}
+
+#[test]
 fn osso_config_leaves_uv_unowned_while_protecting_local_share_siblings() {
     let policy = Policy::new(parse_osso_config());
 

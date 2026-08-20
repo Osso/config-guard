@@ -819,6 +819,11 @@ path = "/home/osso/.config/openrouter"
 owner = "openrouter"
 allowed_subjects = []
 
+[[shared_paths]]
+path = "/home/osso/.config/openrouter"
+allowed_subjects = ["claude-memory"]
+access = ["read"]
+
 [[owned_paths]]
 path = "/home/osso/.config/pacdef"
 owner = "pacdef"
