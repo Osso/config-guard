@@ -657,24 +657,6 @@ owner = "curseforge"
 deny_non_owner = true
 
 [[owned_paths]]
-path = "/home/osso/.config/dconf"
-owner = "dconf"
-allowed_subjects = [
-  "WebKitNetworkProcess",
-  "gvfs-udisks2-volume-monitor",
-  "gsettings",
-  "thunar",
-  "tradebot-desktop",
-  "vivaldi-bin",
-  "xdg-desktop-portal-gtk",
-]
-
-[[shared_paths]]
-path = "/home/osso/.config/dconf"
-allowed_subjects = ["firefox"]
-access = ["read"]
-
-[[owned_paths]]
 path = "/home/osso/.config/depot"
 owner = "depot"
 allowed_subjects = []

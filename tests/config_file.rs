@@ -484,11 +484,6 @@ fn osso_config_allows_observed_application_workflows() {
         ),
         (
             "tradebot-desktop",
-            "/home/osso/.config/dconf/user",
-            config_guard::policy::AccessKind::Read,
-        ),
-        (
-            "tradebot-desktop",
             "/home/osso/.local/share/mime/mime.cache",
             config_guard::policy::AccessKind::Read,
         ),
@@ -496,11 +491,6 @@ fn osso_config_allows_observed_application_workflows() {
             "WebKitNetworkProcess",
             "/home/osso/.local/share/com.ossonet.tradebot.performance/hsts-storage.sqlite",
             config_guard::policy::AccessKind::Write,
-        ),
-        (
-            "WebKitNetworkProcess",
-            "/home/osso/.config/dconf/user",
-            config_guard::policy::AccessKind::Read,
         ),
         (
             "containerd",
@@ -680,6 +670,7 @@ fn osso_config_allows_unlisted_paths_inside_monitored_roots() {
     let policy = Policy::new(parse_osso_config());
 
     for path in [
+        "/home/osso/.config/dconf/user",
         "/home/osso/.local/share/unlisted-app/state.db",
         "/home/osso/.local/state/unlisted-app/state.json",
         "/etc/example.conf",
