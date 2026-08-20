@@ -63,14 +63,13 @@ Deployment fails if any bounded post-restart check fails. This proves initialize
 
 ### Verified deployment state
 
-`verified: 2026-08-15`
+`verified: 2026-08-20`
 
-- Deployed behavior commit: `342961b1549124bad14904723b9ab7e18fceb1e0`.
-- `config-guard.service` is active and running in guard mode with `Type=notify`, `MainPID=4067427`, `NRestarts=0`, and `/run/config-guard/enforcing` present. This replaced the prior `MainPID=132425`.
-- Source and installed policy SHA-256 are both `0df6e1b22e4cfea7a363727e6ec3d81178c43ce7a3652d6818613c366a531b66`; the installed policy explicitly allows `flux` and `k9s` for `/home/osso/.kube` while retaining `kubectl` as owner.
-- An actual `k9s --readonly` startup under `strace` opened `/home/osso/.kube/config` and 130 cache paths (131 `.kube` accesses total). The service journal since restart contains no `exe=k9s FORBID` entries.
-- `run-tests.sh` passed formatting, clippy, and all non-root tests; 18 privileged tests were ignored in this run. Readability reported `tests/config_file.rs` at 759 lines against a 750-line limit after this test addition.
-- Historical privileged proof from the prior deployment: `guard_denies_strict_non_owner_without_prompt_fallback` passed `1/1`; that result is not a current privileged-test run.
+- Deployment completed from behavior commit `8afc5f1`.
+- `config-guard.service` is active in guard mode with `MainPID=200212` and `NRestarts=0`.
+- Source and installed policy SHA-256 match: `09a93b7207e66946693676794c68698b4f235755961f7eb42c4d64af351c64f9`.
+- `./run-tests.sh` passed at `8afc5f1`; 18 privileged tests were ignored and readability reported 0 issues.
+- Post-deploy verification passed, including one runtime check; `claude-memory --help` produced zero relevant Config Guard/authd journal lines.
 
 ## Service verification
 
