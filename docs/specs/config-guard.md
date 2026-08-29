@@ -101,6 +101,7 @@ Local policy file:
 - [x] Parse `config/osso.toml`.
 - [x] Allow known owners configured in `config/osso.toml`.
 - [x] Leave `$HOME/.config/dconf` unprotected; it is shared desktop settings state, not credential material.
+- [x] Leave `$HOME/.config/Thunar` unowned so non-owner access is allowed; retain existing Thunar allowances for shared desktop data.
 - [x] Allow `crashhelper` to read and write Firefox-owned configuration needed during startup.
 - [x] Protect `$HOME/.local/share/firefox-backup` for owner `firefox-profile-backup`, allow `sqlite3` only with a `firefox-profile-backup` ancestor, and allow `systemd-executor` only with a `systemd` ancestor; matching subjects without the required ancestor remain prompted.
 - [x] Share `$HOME/.config/config-guard/config.toml` for read access to all subjects while keeping writes to that file and reads or writes to adjacent files under the owned `$HOME/.config/config-guard` directory protected.
@@ -173,7 +174,7 @@ CLI and deployment:
 - `tests/process_identity.rs` - process identity parsing contract.
 - `tests/learning.rs` - audit learning root selection and alias mapping.
 - `tests/reconcile.rs` - reconcile planning and apply behavior.
-- `tests/config_file.rs` - local `config/osso.toml` policy expectations, including Noctalia Niri helper scope and ancestry-scoped `sqlite3` and `systemd-executor` access to Firefox backup data.
+- `tests/config_file.rs` - local `config/osso.toml` policy expectations, including unowned Thunar config, Noctalia Niri helper scope, and ancestry-scoped `sqlite3` and `systemd-executor` access to Firefox backup data.
 - `tests/config_file/firefox.rs` - Firefox startup access to Firefox-owned crash-helper state.
 - `tests/deployment.rs` - static audit-mode unit and deploy activation-script contract.
 - `src/fanotify.rs` unit tests - mode masks, merged close classification, overflow handling, scope filtering, unknown-subject evaluation, directory walking, and excluded-tree behavior.
