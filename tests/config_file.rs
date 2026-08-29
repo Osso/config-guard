@@ -666,6 +666,19 @@ fn osso_config_keeps_ad_hoc_tools_prompted_for_explicit_protected_paths() {
 }
 
 #[test]
+fn osso_config_allows_non_owner_access_to_thunar_config() {
+    let policy = Policy::new(parse_osso_config());
+
+    let decision = policy.decide(
+        &subject("cp"),
+        "/home/osso/.config/Thunar/uca.xml",
+        config_guard::policy::AccessKind::Write,
+    );
+
+    assert_eq!(decision, Decision::Allow);
+}
+
+#[test]
 fn osso_config_allows_unlisted_paths_inside_monitored_roots() {
     let policy = Policy::new(parse_osso_config());
 

@@ -577,11 +577,6 @@ owner = "slack"
 allowed_subjects = []
 
 [[owned_paths]]
-path = "/home/osso/.config/Thunar"
-owner = "Thunar"
-allowed_subjects = ["thunar"]
-
-[[owned_paths]]
 path = "/home/osso/.config/agent-orchestrator"
 owner = "agent-orchestrator"
 allowed_subjects = []
