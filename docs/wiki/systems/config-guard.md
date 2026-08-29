@@ -63,13 +63,13 @@ Deployment fails if any bounded post-restart check fails. This proves initialize
 
 ### Verified deployment state
 
-`verified: 2026-08-20`
+`verified: 2026-08-29`
 
-- Deployment completed from behavior commit `8afc5f1`.
-- `config-guard.service` is active in guard mode with `MainPID=200212` and `NRestarts=0`.
-- Source and installed policy SHA-256 match: `09a93b7207e66946693676794c68698b4f235755961f7eb42c4d64af351c64f9`.
-- `./run-tests.sh` passed at `8afc5f1`; 18 privileged tests were ignored and readability reported 0 issues.
-- Post-deploy verification passed, including one runtime check; `claude-memory --help` produced zero relevant Config Guard/authd journal lines.
+- Deployment completed from behavior commit `7d652f6`; documentation follow-up is at `83c7a1e`.
+- `target/release/config-guard` and installed `/home/osso/.cargo/bin/config-guard` match SHA-256 `77551fad838e6c6b9d229d6e822763aaab91e51c73796ef0c67a865d8e649037`.
+- `config-guard.service` is active in guard mode with `MainPID=1160877`, `NRestarts=0`, and `Result=success`; `/run/config-guard/enforcing` is present.
+- `./run-tests.sh` passed 173 tests at `7d652f6`; 18 privileged tests were ignored. The targeted privileged restart/refusal test passed 1 test, and the documentation test passed at `83c7a1e`.
+- Post-deploy verification used automated refusal/restart coverage; no live UI cancellation was exercised.
 
 ## Service verification
 
