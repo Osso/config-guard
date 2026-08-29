@@ -330,13 +330,18 @@ impl PromptCoordinator {
         self.remove_pending_key(completion.id, pending.key.as_ref())?;
 
         match completion.outcome {
-            PromptOutcome::Answer { decision, explicit } => {
+            PromptOutcome::Answer {
+                decision,
+                explicit,
+                cacheable,
+            } => {
                 cache_prompt_answer(
                     &mut self.prompt_cache,
                     pending.key,
                     pending.authorization,
                     &decision,
                     explicit,
+                    cacheable,
                 );
                 respond_with_decision(fanotify_fd, pending.events, decision)
             }

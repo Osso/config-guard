@@ -2,13 +2,13 @@ use crate::policy::{AccessKind, Decision, DecisionReason, ProcessSubject};
 use crate::process::{ProcessIdentity, is_process_generation_current};
 use crate::prompt::{AncestryAuthorization, AncestryAuthorizationKey, Prompt, PromptRequest};
 use anyhow::Result;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub struct PromptDecisionCache {
     decisions: HashMap<PromptDecisionKey, Decision>,
-    ancestry_authorizations: HashSet<AncestryAuthorizationKey>,
+    ancestry_decisions: HashMap<AncestryAuthorizationKey, Decision>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -39,14 +39,20 @@ impl PromptDecisionCache {
         }
     }
 
-    fn allows_authorization(&self, authorization: Option<&AncestryAuthorization>) -> bool {
-        authorization.is_some_and(|authorization| {
-            self.ancestry_authorizations.contains(&authorization.key())
-        })
+    fn ancestry_decision(&self, authorization: Option<&AncestryAuthorization>) -> Option<Decision> {
+        authorization
+            .and_then(|authorization| self.ancestry_decisions.get(&authorization.key()).cloned())
     }
 
-    fn insert_authorization(&mut self, authorization: AncestryAuthorization) {
-        self.ancestry_authorizations.insert(authorization.key());
+    fn insert_ancestry_decision(
+        &mut self,
+        authorization: AncestryAuthorization,
+        decision: Decision,
+    ) {
+        if matches!(decision, Decision::Allow | Decision::Deny) {
+            self.ancestry_decisions
+                .insert(authorization.key(), decision);
+        }
     }
 }
 
@@ -104,14 +110,44 @@ pub fn prompt_for_policy_decision_with_authorization(
 
     let request =
         build_policy_prompt_request(subject, target_path, &decision, env, authorization.as_ref());
+    let outcome = ask_prompt(prompt, &request);
+    let default_decision = request.default_decision.clone();
+    drop(request);
 
-    match ask_prompt(prompt, &request) {
-        PromptOutcome::Answer { decision, explicit } => {
-            cache_prompt_answer(prompt_cache, prompt_key, authorization, &decision, explicit);
-            Ok(decision)
-        }
-        PromptOutcome::Failure => Ok(request.default_decision),
-    }
+    Ok(apply_prompt_outcome(
+        prompt_cache,
+        prompt_key,
+        authorization,
+        default_decision,
+        outcome,
+    ))
+}
+
+fn apply_prompt_outcome(
+    prompt_cache: &mut PromptDecisionCache,
+    prompt_key: Option<PromptDecisionKey>,
+    authorization: Option<AncestryAuthorization>,
+    default_decision: Decision,
+    outcome: PromptOutcome,
+) -> Decision {
+    let PromptOutcome::Answer {
+        decision,
+        explicit,
+        cacheable,
+    } = outcome
+    else {
+        return default_decision;
+    };
+
+    cache_prompt_answer(
+        prompt_cache,
+        prompt_key,
+        authorization,
+        &decision,
+        explicit,
+        cacheable,
+    );
+    decision
 }
 
 pub(super) fn immediate_prompt_decision(
@@ -126,8 +162,8 @@ pub(super) fn immediate_prompt_decision(
         return Some(decision.clone());
     };
 
-    if prompt_cache.allows_authorization(authorization) {
-        return Some(Decision::Allow);
+    if let Some(decision) = prompt_cache.ancestry_decision(authorization) {
+        return Some(decision);
     }
 
     if let Some(decision) = cached_prompt_decision(prompt_cache, prompt_key) {
@@ -188,7 +224,11 @@ fn build_prompt_request<'a>(
 }
 
 pub(super) enum PromptOutcome {
-    Answer { decision: Decision, explicit: bool },
+    Answer {
+        decision: Decision,
+        explicit: bool,
+        cacheable: bool,
+    },
     Failure,
 }
 
@@ -196,6 +236,7 @@ pub(super) fn ask_prompt(prompt: &dyn Prompt, request: &PromptRequest<'_>) -> Pr
     match prompt.ask_answer(request) {
         Ok(answer) => PromptOutcome::Answer {
             explicit: answer.is_explicit(),
+            cacheable: answer.is_cacheable(),
             decision: answer.into_decision(),
         },
         Err(error) => {
@@ -224,13 +265,13 @@ pub(super) fn cache_prompt_answer(
     authorization: Option<AncestryAuthorization>,
     decision: &Decision,
     explicit: bool,
+    cacheable: bool,
 ) {
-    cache_prompt_decision(prompt_cache, prompt_key, decision);
-    if explicit
-        && matches!(decision, Decision::Allow)
-        && let Some(authorization) = authorization
-    {
-        prompt_cache.insert_authorization(authorization);
+    if cacheable {
+        cache_prompt_decision(prompt_cache, prompt_key, decision);
+    }
+    if explicit && let Some(authorization) = authorization {
+        prompt_cache.insert_ancestry_decision(authorization, decision.clone());
     }
 }
 

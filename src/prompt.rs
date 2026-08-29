@@ -72,17 +72,24 @@ impl AncestryAuthorization {
 pub enum PromptAnswer {
     Explicit(Decision),
     Default(Decision),
+    Transient(Decision),
 }
 
 impl PromptAnswer {
     pub fn into_decision(self) -> Decision {
         match self {
-            Self::Explicit(decision) | Self::Default(decision) => decision,
+            Self::Explicit(decision) | Self::Default(decision) | Self::Transient(decision) => {
+                decision
+            }
         }
     }
 
     pub fn is_explicit(&self) -> bool {
         matches!(self, Self::Explicit(_))
+    }
+
+    pub fn is_cacheable(&self) -> bool {
+        !matches!(self, Self::Transient(_))
     }
 }
 
@@ -199,9 +206,12 @@ impl Prompt for AuthdPrompt {
         );
         let answer = match response {
             Ok(AuthResponse::Success { .. }) => PromptAnswer::Explicit(Decision::Allow),
-            Ok(AuthResponse::Denied { .. } | AuthResponse::AuthFailed) => {
-                PromptAnswer::Explicit(Decision::Deny)
-            }
+            Ok(AuthResponse::ConfirmationDeclined) => PromptAnswer::Explicit(Decision::Deny),
+            Ok(
+                AuthResponse::ConfirmationUnavailable
+                | AuthResponse::Denied { .. }
+                | AuthResponse::AuthFailed,
+            ) => PromptAnswer::Transient(Decision::Deny),
             Ok(AuthResponse::UnknownTarget | AuthResponse::Error { .. }) | Err(_) => {
                 PromptAnswer::Default(request.default_decision.clone())
             }
@@ -432,6 +442,27 @@ mod tests {
     }
 
     #[test]
+    fn authd_prompt_preserves_confirmation_provenance() {
+        assert_eq!(
+            authd_answer_from_response("declined", AuthResponse::ConfirmationDeclined),
+            PromptAnswer::Explicit(Decision::Deny)
+        );
+        assert_eq!(
+            authd_answer_from_response("unavailable", AuthResponse::ConfirmationUnavailable),
+            PromptAnswer::Transient(Decision::Deny)
+        );
+        assert_eq!(
+            authd_answer_from_response(
+                "policy-denied",
+                AuthResponse::Denied {
+                    reason: "policy denied".to_string(),
+                },
+            ),
+            PromptAnswer::Transient(Decision::Deny)
+        );
+    }
+
+    #[test]
     fn authd_prompt_sends_daemon_request_envelope() {
         let socket_path = unique_socket_path("success");
         let listener = bind_test_socket(&socket_path);
@@ -512,6 +543,28 @@ mod tests {
                 start_time_ticks: Some(50),
             },
         }
+    }
+
+    fn authd_answer_from_response(name: &str, response: AuthResponse) -> PromptAnswer {
+        let socket_path = unique_socket_path(name);
+        let listener = bind_test_socket(&socket_path);
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept authd client");
+            let mut buffer = vec![0u8; 64 * 1024];
+            let _ = stream.read(&mut buffer).expect("read request");
+            let response = rmp_serde::to_vec(&response).expect("encode response");
+            stream.write_all(&response).expect("write response");
+        });
+        let prompt = AuthdPrompt::with_socket_path(&socket_path, Duration::from_secs(1));
+        let subject = test_subject();
+        let target_path = test_target_path();
+        let request = prompt_request(&subject, &target_path, Decision::Allow);
+
+        let answer = prompt.ask_answer(&request).expect("prompt answer");
+
+        server.join().expect("server thread");
+        let _ = fs::remove_file(socket_path);
+        answer
     }
 
     fn bind_test_socket(socket_path: &Path) -> UnixListener {

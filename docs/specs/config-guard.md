@@ -24,7 +24,7 @@ Policy decisions:
 - [x] Prompt on cross-owner reads with the configured fail-open default.
 - [x] Prompt on cross-owner writes with a write-specific reason.
 - [x] Prompt when configured dev tools read sensitive paths.
-- [x] Treat an explicit prompt deny as applying only to the current event.
+- [x] Apply an explicit prompt deny to the current event without mutating static or on-disk policy; runtime reuse is defined below.
 - [ ] Keep ad hoc copy operations against protected configuration trees out of durable allow policy unless a stable owner or workflow justifies them.
 
 Audit and guard runtime:
@@ -38,10 +38,11 @@ Audit and guard runtime:
 - [x] Keep `FORBID audit` specific to audit mode; guard violations use `FORBID guard`.
 - [x] In guard mode, block an open when the prompt explicitly denies it.
 - [x] Reuse one Allow or Deny prompt answer for the same verified process generation, access kind, and reason across policy scopes.
+- [x] Treat authd's explicit confirmation decline as an explicit Deny, but treat confirmation timeout or recovered unavailability as an uncached transient Deny for only the current request; transport and daemon errors retain the configured default behavior.
 - [x] Before presenting each queued guard prompt, revalidate the verified process generation; if the process exited or the PID was reused, discard the stale prompt and apply the configured default to its pending events.
-- [x] On an explicit Allow for a cross-owner helper, select the nearest verified process ancestor whose executable basename is configured as an owner anywhere in policy, then create a runtime-only ancestry authorization keyed by the exact verified helper executable path and exact verified configured-owner ancestor executable path; apply it across all Config Guard protected scopes, including scopes with a different configured owner, and all later process generations and logical Pi sessions using that exact pair until Config Guard restarts.
-- [x] Require a new prompt when no matching runtime ancestry authorization exists; a different helper path, a different ancestor executable path even with the same basename, no configured-owner ancestor, an unverified ancestry chain, explicit Deny, default decisions, and Config Guard restart must not reuse it.
-- [x] Do not cache ordinary prompt answers without verified process-generation identity or create ancestry authorization without both verified executable paths.
+- [x] On an explicit Allow or Deny for a cross-owner helper, select the nearest verified process ancestor whose executable basename is configured as an owner anywhere in policy, then store a runtime-only ancestry decision keyed by the exact verified helper executable path and exact verified configured-owner ancestor executable path; apply it across all Config Guard protected scopes, including scopes with a different configured owner, and all later process generations and logical Pi sessions using that exact pair until Config Guard restarts.
+- [x] Require a new prompt when no matching runtime ancestry decision exists; a different helper path, a different ancestor executable path even with the same basename, no configured-owner ancestor, an unverified ancestry chain, a default or transient decision, and Config Guard restart must not reuse it.
+- [x] Do not cache ordinary prompt answers without verified process-generation identity or create ancestry decisions without both verified executable paths.
 - [x] Watch multiple roots from one process.
 - [x] Keep fanotify monitoring scope independent from policy ownership scope: broad monitored roots provide observation coverage but do not implicitly protect every descendant.
 - [x] Canonicalize configured roots and exclusions before monitoring so scope filtering is independent of the service working directory and `..` spelling.
@@ -154,7 +155,7 @@ CLI and deployment:
 - `src/fanotify/watch.rs` - audit mount marks and guard tree-mark installation.
 - `src/policy.rs` - policy config types, subject matching, ownership checks, sensitive-path checks, shared-path checks, and prompt decisions.
 - `src/process.rs` - `/proc` process inspection, process subject extraction, command parsing, ancestor discovery, and Wayland/logind session environment reads.
-- `src/prompt.rs` - authd and command prompt adapters plus timeout and exit-status decision mapping.
+- `src/prompt.rs` - authd and command prompt adapters plus explicit, default, and transient answer provenance.
 - `src/systemd_notify.rs` - systemd readiness notification transport and socket addressing.
 - `src/learning.rs` - audit observation aggregation and learned TOML output for candidate owned paths.
 - `src/reconcile.rs` - config-home inventory, association/archive planning, and apply-mode config/archive updates.
@@ -168,7 +169,7 @@ CLI and deployment:
 ## Tests asserting this spec
 
 - `tests/policy.rs` - policy decisions, including exact `.gitignore` access precedence, strict non-owner denial precedence, and TOML parsing.
-- `tests/root_integration.rs` - privileged fanotify enforcement, including one-prompt reuse across scopes for one process generation, stale queued-prompt suppression after process exit, re-prompting for a new generation, strict non-owner denial without prompt fallback, and prompt-helper reads from watched unprotected files without deadlock.
+- `tests/root_integration.rs` - privileged fanotify enforcement, including process-generation prompt caching, explicit Allow and Deny ancestry reuse until restart, stale queued-prompt suppression after process exit, strict non-owner denial without prompt fallback, and prompt-helper reads from watched unprotected files without deadlock.
 - `tests/process_identity.rs` - process identity parsing contract.
 - `tests/learning.rs` - audit learning root selection and alias mapping.
 - `tests/reconcile.rs` - reconcile planning and apply behavior.
@@ -192,6 +193,7 @@ CLI and deployment:
 
 - Kernel fanotify semantics beyond the event types Config Guard consumes.
 - Prompt UI design beyond the request/decision contract exposed through `prompt.rs`.
+- Persisting prompt decisions across Config Guard restarts.
 - Full host policy for machines other than the local `osso` profile in `config/osso.toml`.
 - Automatically switching from audit mode to guard mode; enforcement remains a deliberate post-burn-in decision.
 - Race-free coverage of directories created after guard-mode startup; guard currently uses inode tree marks.

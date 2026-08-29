@@ -1,7 +1,24 @@
 use super::{CountingPrompt, resolve_owned_ancestor_prompt};
 use crate::policy::{AccessKind, Decision};
 use crate::process::{ProcessAncestor, ProcessIdentity};
+use crate::prompt::{Prompt, PromptAnswer, PromptRequest};
+use std::cell::Cell;
 use std::path::PathBuf;
+
+struct TransientDenyPrompt {
+    calls: Cell<usize>,
+}
+
+impl Prompt for TransientDenyPrompt {
+    fn ask(&self, _request: &PromptRequest<'_>) -> anyhow::Result<Decision> {
+        self.calls.set(self.calls.get() + 1);
+        Ok(Decision::Deny)
+    }
+
+    fn ask_answer(&self, request: &PromptRequest<'_>) -> anyhow::Result<PromptAnswer> {
+        self.ask(request).map(PromptAnswer::Transient)
+    }
+}
 
 #[test]
 fn resolve_reuses_allow_across_detached_runners_in_one_pi_session() {
@@ -84,6 +101,98 @@ fn resolve_denies_same_basename_owner_from_different_executable_path() {
     );
 
     assert_eq!(first, Decision::Allow);
+    assert_eq!(second, Decision::Deny);
+    assert_eq!(prompt.calls.get(), 2);
+}
+
+#[test]
+fn resolve_reuses_explicit_deny_for_new_helper_generation() {
+    let first_process = python_process_with_pi_ancestors(42, 100, &[(7, 50)]);
+    let next_process = python_process_with_pi_ancestors(43, 200, &[(7, 50)]);
+    let prompt = CountingPrompt::new(Decision::Deny);
+    let mut cache = super::PromptDecisionCache::default();
+
+    let first = resolve_owned_ancestor_prompt(
+        &prompt,
+        &mut cache,
+        &first_process,
+        AccessKind::Read,
+        "/home/osso/.local/state/pi/control.sqlite",
+        "/home/osso/.local/state/pi",
+    );
+    let second = resolve_owned_ancestor_prompt(
+        &prompt,
+        &mut cache,
+        &next_process,
+        AccessKind::Read,
+        "/home/osso/.local/state/pi/control.sqlite-wal",
+        "/home/osso/.local/state/pi",
+    );
+
+    assert_eq!(first, Decision::Deny);
+    assert_eq!(second, Decision::Deny);
+    assert_eq!(prompt.calls.get(), 1);
+}
+
+#[test]
+fn resolve_does_not_reuse_deny_for_different_helper_executable() {
+    let first_process = python_process_with_pi_ancestors(42, 100, &[(7, 50)]);
+    let mut next_process = python_process_with_pi_ancestors(43, 200, &[(7, 50)]);
+    next_process.executable = Some(PathBuf::from("/usr/bin/python3.12"));
+    next_process.command = vec!["python3.12".to_string()];
+    let mut prompt = CountingPrompt::new(Decision::Deny);
+    let mut cache = super::PromptDecisionCache::default();
+
+    let first = resolve_owned_ancestor_prompt(
+        &prompt,
+        &mut cache,
+        &first_process,
+        AccessKind::Read,
+        "/home/osso/.local/state/pi/control.sqlite",
+        "/home/osso/.local/state/pi",
+    );
+    prompt.set_decision(Decision::Allow);
+    let second = resolve_owned_ancestor_prompt(
+        &prompt,
+        &mut cache,
+        &next_process,
+        AccessKind::Read,
+        "/home/osso/.local/state/pi/control.sqlite-wal",
+        "/home/osso/.local/state/pi",
+    );
+
+    assert_eq!(first, Decision::Deny);
+    assert_eq!(second, Decision::Allow);
+    assert_eq!(prompt.calls.get(), 2);
+}
+
+#[test]
+fn resolve_does_not_cache_transient_deny_for_owner_ancestry() {
+    let first_process = python_process_with_pi_ancestors(42, 100, &[(7, 50)]);
+    let next_process = python_process_with_pi_ancestors(43, 200, &[(7, 50)]);
+    let prompt = TransientDenyPrompt {
+        calls: Cell::new(0),
+    };
+    let mut cache = super::PromptDecisionCache::default();
+
+    let first = resolve_owned_ancestor_prompt(
+        &prompt,
+        &mut cache,
+        &first_process,
+        AccessKind::Read,
+        "/home/osso/.local/state/pi/control.sqlite",
+        "/home/osso/.local/state/pi",
+    );
+    let second = resolve_owned_ancestor_prompt(
+        &prompt,
+        &mut cache,
+        &next_process,
+        AccessKind::Read,
+        "/home/osso/.local/state/pi/control.sqlite-wal",
+        "/home/osso/.local/state/pi",
+    );
+
+    assert_eq!(first, Decision::Deny);
     assert_eq!(second, Decision::Deny);
     assert_eq!(prompt.calls.get(), 2);
 }

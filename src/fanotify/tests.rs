@@ -475,33 +475,6 @@ fn resolve_reuses_allow_across_owned_scopes() {
 }
 
 #[test]
-fn resolve_keeps_denial_scoped_to_each_helper_generation() {
-    let first_process = cat_process_with_pi_ancestor(42, 100, 7, 50);
-    let next_process = cat_process_with_pi_ancestor(43, 200, 7, 50);
-    let prompt = CountingPrompt::new(Decision::Deny);
-    let mut cache = PromptDecisionCache::default();
-
-    resolve_owned_ancestor_prompt(
-        &prompt,
-        &mut cache,
-        &first_process,
-        AccessKind::Read,
-        "/home/osso/.local/state/pi/control.sqlite",
-        "/home/osso/.local/state/pi",
-    );
-    resolve_owned_ancestor_prompt(
-        &prompt,
-        &mut cache,
-        &next_process,
-        AccessKind::Read,
-        "/home/osso/.local/state/pi/control.sqlite-wal",
-        "/home/osso/.local/state/pi",
-    );
-
-    assert_eq!(prompt.calls.get(), 2);
-}
-
-#[test]
 fn resolve_does_not_cache_default_allow_for_owner_ancestry() {
     let first_process = cat_process_with_pi_ancestor(42, 100, 7, 50);
     let next_process = cat_process_with_pi_ancestor(43, 200, 7, 50);

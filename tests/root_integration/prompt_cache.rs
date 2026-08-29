@@ -156,28 +156,43 @@ fn guard_reuses_allow_across_owner_generations_and_scopes_until_restart() {
 
 #[test]
 #[ignore = "requires root/CAP_SYS_ADMIN: run target test binary through authsudo"]
-fn guard_does_not_reuse_deny_for_owner_ancestry() {
+fn guard_reuses_deny_for_owner_ancestry_until_restart() {
     require_root();
-    let fixture = RootFixture::new("guard_does_not_reuse_deny_for_owner_ancestry");
+    let fixture = RootFixture::new("guard_reuses_deny_for_owner_ancestry_until_restart");
     configure_owned_scopes(&fixture, "bash");
     fixture.set_prompt_exit_code(1);
     let mut owner = HelperOwner::start();
-    let mut guard = start_guard_for_both_scopes(&fixture);
-    guard.wait_for_line("watching ");
+    {
+        let mut guard = start_guard_for_both_scopes(&fixture);
+        guard.wait_for_line("watching ");
 
-    assert!(
-        !owner.access("read", &fixture.probe_path()),
-        "explicit denial should block the first helper"
-    );
-    fixture.set_prompt_exit_code(0);
+        assert!(
+            !owner.access("read", &fixture.probe_path()),
+            "explicit denial should block the first helper"
+        );
+        fixture.set_prompt_exit_code(0);
+        assert!(
+            !owner.access("read", &fixture.other_probe_path()),
+            "a later helper under the same owner should reuse the saved denial"
+        );
+        assert_eq!(
+            prompt_count(&fixture),
+            1,
+            "saved denial should suppress prompts across helper generations and scopes"
+        );
+    }
+
+    fs::write(fixture.prompt_log_path(), "").expect("reset prompt log");
+    let mut restarted_guard = start_guard_for_both_scopes(&fixture);
+    restarted_guard.wait_for_line("watching ");
     assert!(
         owner.access("read", &fixture.probe_path()),
-        "a later helper under the same owner should receive a new prompt"
+        "guard restart should clear the saved denial"
     );
     assert_eq!(
         prompt_count(&fixture),
-        2,
-        "denial must remain process-generation scoped"
+        1,
+        "guard restart should require a new prompt"
     );
 }
 
