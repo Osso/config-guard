@@ -37,7 +37,7 @@ Audit and guard runtime:
 - [x] Forward the target process's `XDG_SESSION_ID` so authd can verify and recover the exact locked session.
 - [x] Keep `FORBID audit` specific to audit mode; guard violations use `FORBID guard`.
 - [x] In guard mode, block an open when the prompt explicitly denies it.
-- [x] Reuse one Allow or Deny prompt answer for the same verified process generation, access kind, and reason across policy scopes.
+- [x] Reuse ordinary Allow or Deny prompt answers for the same verified process generation, access kind, and reason across policy scopes.
 - [x] Treat authd's explicit confirmation decline as an explicit Deny, but treat confirmation timeout or recovered unavailability as an uncached transient Deny for only the current request; transport and daemon errors retain the configured default behavior.
 - [x] Before presenting each queued guard prompt, revalidate the verified process generation; if the process exited or the PID was reused, discard the stale prompt and apply the configured default to its pending events.
 - [x] On an explicit Allow or Deny for a cross-owner helper, select the nearest verified process ancestor whose executable basename is configured as an owner anywhere in policy, then store a runtime-only ancestry decision keyed by the exact verified helper executable path and exact verified configured-owner ancestor executable path; apply it across all Config Guard protected scopes, including scopes with a different configured owner, and all later process generations and logical Pi sessions using that exact pair until Config Guard restarts.
@@ -169,7 +169,7 @@ CLI and deployment:
 ## Tests asserting this spec
 
 - `tests/policy.rs` - policy decisions, including exact `.gitignore` access precedence, strict non-owner denial precedence, and TOML parsing.
-- `tests/root_integration.rs` - privileged fanotify enforcement, including process-generation prompt caching, explicit Allow and Deny ancestry reuse until restart, stale queued-prompt suppression after process exit, strict non-owner denial without prompt fallback, and prompt-helper reads from watched unprotected files without deadlock.
+- `tests/root_integration/prompt_cache.rs` - privileged fanotify enforcement, including process-generation prompt caching, explicit Allow and Deny ancestry reuse until restart, stale queued-prompt suppression after process exit, strict non-owner denial without prompt fallback, and prompt-helper reads from watched unprotected files without deadlock.
 - `tests/process_identity.rs` - process identity parsing contract.
 - `tests/learning.rs` - audit learning root selection and alias mapping.
 - `tests/reconcile.rs` - reconcile planning and apply behavior.
@@ -177,6 +177,8 @@ CLI and deployment:
 - `tests/config_file/firefox.rs` - Firefox startup access to Firefox-owned crash-helper state.
 - `tests/deployment.rs` - static audit-mode unit and deploy activation-script contract.
 - `src/fanotify.rs` unit tests - mode masks, merged close classification, overflow handling, scope filtering, unknown-subject evaluation, directory walking, and excluded-tree behavior.
+- `src/fanotify/tests/ancestry_authorization.rs` - explicit Allow and Deny ancestry reuse across helper generations and scopes, transient-deny non-reuse, and exact helper/owner executable key isolation.
+- `src/prompt.rs` unit tests - authd confirmation-decline versus unavailable-response provenance and default behavior.
 - `src/fanotify/audit_identity.rs` unit tests - queued identities, bounded eviction, PID-generation replacement, take-on-close, and failed-open invalidation.
 - `src/fanotify/audit_process.rs` unit tests - exec-identity TTL, capacity eviction, dynamic-loader handling, pidfs validation, and pidfd generation isolation.
 - `src/systemd_notify.rs` unit tests - readiness message delivery over the systemd notification socket.
