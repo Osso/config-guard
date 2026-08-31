@@ -345,27 +345,16 @@ fn osso_config_allows_firefox_resolver_reads_after_replacement() {
 }
 
 #[test]
-fn osso_config_allows_wow_sim_state_access() {
+fn osso_config_allows_non_owner_wow_sim_state_write() {
     let policy = Policy::new(parse_osso_config());
 
-    for (path, access) in [
-        (
-            "/home/osso/.local/share/wow-sim/cvars.json",
-            config_guard::policy::AccessKind::Read,
-        ),
-        (
-            "/home/osso/.local/share/wow-sim/cvars.json",
-            config_guard::policy::AccessKind::Write,
-        ),
-        (
-            "/home/osso/.local/share/wow-sim/SavedVariables/Blizzard_AddOnList.lua",
-            config_guard::policy::AccessKind::Write,
-        ),
-    ] {
-        let decision = policy.decide(&subject("wow-sim"), path, access);
+    let decision = policy.decide(
+        &subject("cp"),
+        "/home/osso/.local/share/wow-sim/SavedVariables/Blizzard_AddOnList.lua",
+        config_guard::policy::AccessKind::Write,
+    );
 
-        assert_eq!(decision, Decision::Allow);
-    }
+    assert_eq!(decision, Decision::Allow);
 }
 
 #[test]

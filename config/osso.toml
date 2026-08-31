@@ -151,11 +151,6 @@ owner = "rtk"
 allowed_subjects = ["rtk"]
 
 [[owned_paths]]
-path = "/home/osso/.local/share/wow-sim"
-owner = "wow-sim"
-allowed_subjects = []
-
-[[owned_paths]]
 path = "/home/osso/.local/share/gvfs-metadata"
 owner = "gvfsd-metadata"
 allowed_subjects = [
