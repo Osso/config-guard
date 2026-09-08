@@ -303,11 +303,6 @@ owner = "trezor-suite"
 allowed_subjects = []
 
 [[owned_paths]]
-path = "/home/osso/.config/world-of-osso"
-owner = "game-engine"
-allowed_subjects = ["game-engine-cli", "game-cli", "game-server", "game-server-admin"]
-
-[[owned_paths]]
 path = "/home/osso/.config/google-chrome"
 owner = "google-chrome"
 allowed_subjects = []
