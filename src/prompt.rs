@@ -199,6 +199,7 @@ impl Prompt for AuthdPrompt {
         // confirm/exec flow is the `Exec` variant. Sending a bare `AuthRequest`
         // deserializes as a sequence and authd rejects it ("expected variant
         // identifier"), silently falling through to the default decision.
+        log_prompt_dispatch("authd", request);
         let response = call_authd(
             &self.socket_path,
             &DaemonRequest::Exec(auth_request),
@@ -219,6 +220,13 @@ impl Prompt for AuthdPrompt {
 
         Ok(answer)
     }
+}
+
+fn log_prompt_dispatch(backend: &str, request: &PromptRequest<'_>) {
+    eprintln!(
+        "config_guard_prompt backend={backend} subject={:?} path={:?} reason={:?}",
+        request.subject.executable, request.target_path, request.reason,
+    );
 }
 
 fn call_authd(
@@ -256,6 +264,7 @@ impl Prompt for CommandPrompt {
     }
 
     fn ask_answer(&self, request: &PromptRequest<'_>) -> Result<PromptAnswer> {
+        log_prompt_dispatch("command", request);
         let mut child = Command::new(&self.command)
             .arg("--subject")
             .arg(display_subject(request.subject))
