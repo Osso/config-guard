@@ -395,6 +395,53 @@ fn osso_config_allows_any_reader_for_non_secret_claude_files() {
 }
 
 #[test]
+fn osso_config_allows_pi_to_read_only_default_claude_credentials() {
+    let policy = Policy::new(parse_osso_config());
+    let default_credentials = "/home/osso/.config/claude/default.credentials.json";
+    let pi = ProcessSubject {
+        executable: PathBuf::from("/home/osso/.local/share/pi/pi"),
+        command: vec!["pi".to_string()],
+        ancestors: Vec::new(),
+    };
+    let read = config_guard::policy::AccessKind::Read;
+
+    assert_eq!(
+        policy.decide(&pi, default_credentials, read),
+        Decision::Allow
+    );
+    assert!(matches!(
+        policy.decide(
+            &pi,
+            default_credentials,
+            config_guard::policy::AccessKind::Write
+        ),
+        Decision::Prompt { .. }
+    ));
+    for other_file in [
+        "/home/osso/.config/claude/.credentials.json",
+        "/home/osso/.config/claude/gc.credentials.json",
+        "/home/osso/.config/claude/claude-agent.credentials.json",
+    ] {
+        assert!(
+            matches!(
+                policy.decide(&pi, other_file, read),
+                Decision::Prompt { .. }
+            ),
+            "pi reading {other_file}"
+        );
+    }
+    for other in ["node", "python3.12", "rg", "cat"] {
+        assert!(
+            matches!(
+                policy.decide(&subject(other), default_credentials, read),
+                Decision::Prompt { .. }
+            ),
+            "{other} reading default credentials"
+        );
+    }
+}
+
+#[test]
 fn osso_config_keeps_claude_credentials_prompted() {
     let policy = Policy::new(parse_osso_config());
 
