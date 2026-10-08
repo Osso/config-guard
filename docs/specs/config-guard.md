@@ -119,7 +119,7 @@ Local policy file:
 - [x] Allow Claude-spawned shell helpers for configured Claude paths when the Claude ancestor rule matches.
 - [x] Allow Claude-spawned snapshot helpers covered by the local policy, including Claude-spawned `zsh` reading `$HOME/.config/claude/shell-snapshots`; `zsh` without a Claude ancestor remains prompted.
 - [x] Share `$HOME/.local/state/pi/control.sqlite*` (database, `-wal`, `-shm`) for read and write only by uv-managed Python under `$HOME/.local/share/uv/python/` with ancestor `$HOME/.local/share/pi/pi` (Pyrun runtime); destructive writes, other `$HOME/.local/state/pi` files, Pi-less Python, and `node`, `sqlite3`, or `bun` with or without a Pi ancestor remain prompted.
-- [x] Share `$HOME/.config/claude/default.credentials.json` for read access only by exact executable `$HOME/.local/share/pi/pi` (user-approved Pi workflow); writes, other `*.credentials.json` files, and other subjects remain prompted.
+- [x] Share `$HOME/.config/claude/default.credentials.json` and `gc.credentials.json` for read access only by exact executable `$HOME/.local/share/pi/pi` (user-approved Pi workflow); writes, other `*.credentials.json` files, and other subjects remain prompted.
 - [x] Share non-secret Claude config files `$HOME/.config/claude/.active-profile`, `settings.json`, and `.git/info/exclude` for read access by all subjects; writes stay protected and credential files (`*.credentials.json`) keep prompting dev tools.
 - [x] Allow the repeatable Noctalia Niri include workflow to use `cp` and `sed` for read/write access to `$HOME/.config/niri/noctalia.kdl` and `grep` for read access to `$HOME/.config/niri/config.kdl`; keep other durable allow rules tied to an owner, shared resource, or repeatable workflow rather than ad hoc copy commands.
 

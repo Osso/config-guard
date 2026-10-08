@@ -54,9 +54,14 @@ path = "/home/osso/.config/claude/.active-profile"
 allowed_subjects = ["*"]
 access = ["read"]
 
-# User-approved: Pi reads the default Claude profile credentials.
+# User-approved: Pi reads the default and gc Claude profile credentials.
 [[shared_paths]]
 path = "/home/osso/.config/claude/default.credentials.json"
+allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
+access = ["read"]
+
+[[shared_paths]]
+path = "/home/osso/.config/claude/gc.credentials.json"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
 access = ["read"]
 
