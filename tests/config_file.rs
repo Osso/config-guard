@@ -206,22 +206,52 @@ fn osso_config_allows_pi_spawned_pyrun_for_pi_state_only() {
         ..pyrun.clone()
     };
 
-    for access in [
-        config_guard::policy::AccessKind::Read,
-        config_guard::policy::AccessKind::Write,
+    let pi = "/home/osso/.local/share/pi/pi";
+    let read = config_guard::policy::AccessKind::Read;
+    let write = config_guard::policy::AccessKind::Write;
+
+    for path in [
+        control_db,
+        "/home/osso/.local/state/pi/control.sqlite-wal",
+        "/home/osso/.local/state/pi/control.sqlite-shm",
     ] {
-        assert_eq!(policy.decide(&pyrun, control_db, access), Decision::Allow);
-        assert!(matches!(
-            policy.decide(&detached, control_db, access),
-            Decision::Prompt { .. }
-        ));
+        for access in [read, write] {
+            assert_eq!(
+                policy.decide(&pyrun, path, access),
+                Decision::Allow,
+                "{path}"
+            );
+            assert!(
+                matches!(
+                    policy.decide(&detached, path, access),
+                    Decision::Prompt { .. }
+                ),
+                "Pi-less python {path}"
+            );
+            for other in ["sqlite3", "node", "bun"] {
+                for untrusted in [subject(other), subject_with_ancestor(other, pi)] {
+                    assert!(
+                        matches!(
+                            policy.decide(&untrusted, path, access),
+                            Decision::Prompt { .. }
+                        ),
+                        "{other} {path}"
+                    );
+                }
+            }
+        }
     }
+
     assert!(matches!(
         policy.decide(
-            &subject_with_ancestor("sqlite3", "/home/osso/.local/share/pi/pi"),
+            &pyrun,
             control_db,
-            config_guard::policy::AccessKind::Read,
+            config_guard::policy::AccessKind::DestructiveWrite
         ),
+        Decision::Prompt { .. }
+    ));
+    assert!(matches!(
+        policy.decide(&pyrun, "/home/osso/.local/state/pi/other.json", read),
         Decision::Prompt { .. }
     ));
 }
