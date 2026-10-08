@@ -278,6 +278,84 @@ fn osso_config_allows_claude_spawned_snapshot_helpers() {
 }
 
 #[test]
+fn osso_config_allows_claude_spawned_zsh_to_read_snapshots() {
+    let policy = Policy::new(parse_osso_config());
+    let snapshot_path =
+        "/home/osso/.config/claude/shell-snapshots/snapshot-zsh-1791494133509-08yynw.sh";
+
+    let claude_zsh = policy.decide(
+        &subject_with_ancestor("zsh", "/home/osso/.local/share/claude/versions/2.1.293"),
+        snapshot_path,
+        config_guard::policy::AccessKind::Read,
+    );
+    let other_zsh = policy.decide(
+        &subject("zsh"),
+        snapshot_path,
+        config_guard::policy::AccessKind::Read,
+    );
+
+    assert_eq!(claude_zsh, Decision::Allow);
+    assert!(matches!(other_zsh, Decision::Prompt { .. }));
+}
+
+#[test]
+fn osso_config_allows_any_reader_for_non_secret_claude_files() {
+    let policy = Policy::new(parse_osso_config());
+
+    for path in [
+        "/home/osso/.config/claude/.active-profile",
+        "/home/osso/.config/claude/settings.json",
+        "/home/osso/.config/claude/.git/info/exclude",
+    ] {
+        for reader in ["node", "cat", "rg", "claude-cli"] {
+            let decision = policy.decide(
+                &subject(reader),
+                path,
+                config_guard::policy::AccessKind::Read,
+            );
+            assert_eq!(decision, Decision::Allow, "{reader} reading {path}");
+        }
+
+        let write = policy.decide(
+            &subject("node"),
+            path,
+            config_guard::policy::AccessKind::Write,
+        );
+        assert!(
+            matches!(write, Decision::Prompt { .. }),
+            "node writing {path}"
+        );
+    }
+}
+
+#[test]
+fn osso_config_keeps_claude_credentials_prompted() {
+    let policy = Policy::new(parse_osso_config());
+
+    for path in [
+        "/home/osso/.config/claude/.credentials.json",
+        "/home/osso/.config/claude/default.credentials.json",
+        "/home/osso/.config/claude/claude-agent.credentials.json",
+    ] {
+        let decision = policy.decide(
+            &subject("node"),
+            path,
+            config_guard::policy::AccessKind::Read,
+        );
+        assert!(
+            matches!(
+                decision,
+                Decision::Prompt {
+                    reason: DecisionReason::SensitiveReadByDevTool,
+                    ..
+                }
+            ),
+            "node reading {path}"
+        );
+    }
+}
+
+#[test]
 fn osso_config_allows_jq_for_claude_config_only_with_trusted_ancestor() {
     let policy = Policy::new(parse_osso_config());
     let session_path = "/home/osso/.config/claude/projects/-home-osso-Repos-codex/session.jsonl";

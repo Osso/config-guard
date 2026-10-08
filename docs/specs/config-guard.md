@@ -117,7 +117,8 @@ Local policy file:
 - [x] Keep broad ownership entries removed for `/etc`, `/var`, `/var/log`, `$HOME/.local/share`, and `$HOME/.local/state`; leave `$HOME/.local/share/uv` intentionally unowned and protect explicit sibling subtrees by listing them explicitly.
 - [x] Prompt dev tools that read sensitive configured paths.
 - [x] Allow Claude-spawned shell helpers for configured Claude paths when the Claude ancestor rule matches.
-- [x] Allow Claude-spawned snapshot helpers covered by the local policy.
+- [x] Allow Claude-spawned snapshot helpers covered by the local policy, including Claude-spawned `zsh` reading `$HOME/.config/claude/shell-snapshots`; `zsh` without a Claude ancestor remains prompted.
+- [x] Share non-secret Claude config files `$HOME/.config/claude/.active-profile`, `settings.json`, and `.git/info/exclude` for read access by all subjects; writes stay protected and credential files (`*.credentials.json`) keep prompting dev tools.
 - [x] Allow the repeatable Noctalia Niri include workflow to use `cp` and `sed` for read/write access to `$HOME/.config/niri/noctalia.kdl` and `grep` for read access to `$HOME/.config/niri/config.kdl`; keep other durable allow rules tied to an owner, shared resource, or repeatable workflow rather than ad hoc copy commands.
 
 CLI and deployment:

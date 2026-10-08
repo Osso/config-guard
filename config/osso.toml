@@ -39,12 +39,19 @@ allowed_subjects = [
   "exe-with-ancestor-prefix:/usr/bin/bash:/home/osso/.local/share/claude/versions/",
   "exe-with-ancestor-prefix:/usr/bin/cat:/home/osso/.local/share/claude/versions/",
   "exe-with-ancestor-prefix:/usr/bin/head:/home/osso/.local/share/claude/versions/",
+  "exe-with-ancestor-prefix:/usr/bin/zsh:/home/osso/.local/share/claude/versions/",
   "head",
 ]
 
+# Non-secret Claude config: profile name, settings (no credentials), git excludes.
 [[shared_paths]]
 path = "/home/osso/.config/claude/settings.json"
-allowed_subjects = ["rtk"]
+allowed_subjects = ["*"]
+access = ["read"]
+
+[[shared_paths]]
+path = "/home/osso/.config/claude/.active-profile"
+allowed_subjects = ["*"]
 access = ["read"]
 
 [[shared_paths]]
@@ -1235,7 +1242,7 @@ access = ["read"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/.git/info/exclude"
-allowed_subjects = ["fd"]
+allowed_subjects = ["*"]
 access = ["read"]
 
 [[shared_paths]]
