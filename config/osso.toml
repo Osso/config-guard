@@ -150,7 +150,10 @@ allowed_subjects = ["firefox-profile-backup"]
 [[owned_paths]]
 path = "/home/osso/.local/state/pi"
 owner = "pi"
-allowed_subjects = []
+# Pyrun runtime: uv Python spawned by Pi opens the control DB on startup.
+allowed_subjects = [
+  "with-ancestor:exe-prefix:/home/osso/.local/share/uv/python/|exe:/home/osso/.local/share/pi/pi",
+]
 
 [[owned_paths]]
 path = "/home/osso/.local/share/rtk"

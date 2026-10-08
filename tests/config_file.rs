@@ -191,6 +191,42 @@ fn osso_config_allows_pi_state_access() {
 }
 
 #[test]
+fn osso_config_allows_pi_spawned_pyrun_for_pi_state_only() {
+    let policy = Policy::new(parse_osso_config());
+    let python =
+        "/home/osso/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/bin/python3.12";
+    let control_db = "/home/osso/.local/state/pi/control.sqlite";
+    let pyrun = ProcessSubject {
+        executable: PathBuf::from(python),
+        command: vec!["python3.12".to_string()],
+        ancestors: vec![PathBuf::from("/home/osso/.local/share/pi/pi")],
+    };
+    let detached = ProcessSubject {
+        ancestors: vec![PathBuf::from("/usr/bin/zsh")],
+        ..pyrun.clone()
+    };
+
+    for access in [
+        config_guard::policy::AccessKind::Read,
+        config_guard::policy::AccessKind::Write,
+    ] {
+        assert_eq!(policy.decide(&pyrun, control_db, access), Decision::Allow);
+        assert!(matches!(
+            policy.decide(&detached, control_db, access),
+            Decision::Prompt { .. }
+        ));
+    }
+    assert!(matches!(
+        policy.decide(
+            &subject_with_ancestor("sqlite3", "/home/osso/.local/share/pi/pi"),
+            control_db,
+            config_guard::policy::AccessKind::Read,
+        ),
+        Decision::Prompt { .. }
+    ));
+}
+
+#[test]
 fn osso_config_allows_generic_node_to_read_pi_installation() {
     let policy = Policy::new(parse_osso_config());
 
