@@ -382,6 +382,7 @@ fn osso_config_allows_observed_claude_credential_readers() {
         (&pi, agent_credentials),
         (&node, default_credentials),
         (&node, gc_credentials),
+        (&node, agent_credentials),
     ];
     for (reader, path) in allowed {
         assert_eq!(policy.decide(reader, path, read), Decision::Allow, "{path}");
@@ -391,24 +392,7 @@ fn osso_config_allows_observed_claude_credential_readers() {
         );
     }
 
-    let pi_node = ProcessSubject {
-        ancestors: vec![PathBuf::from("/home/osso/.local/share/pi/pi")],
-        ..exe_subject("/usr/bin/node")
-    };
-    assert_eq!(
-        policy.decide(&pi_node, agent_credentials, read),
-        Decision::Allow
-    );
-    assert!(matches!(
-        policy.decide(&pi_node, agent_credentials, write),
-        Decision::Prompt { .. }
-    ));
-
-    let prompted = [
-        (&pi, main_credentials),
-        (&node, main_credentials),
-        (&node, agent_credentials),
-    ];
+    let prompted = [(&pi, main_credentials), (&node, main_credentials)];
     for (reader, path) in prompted {
         assert!(
             matches!(policy.decide(reader, path, read), Decision::Prompt { .. }),
