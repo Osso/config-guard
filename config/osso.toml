@@ -54,16 +54,33 @@ path = "/home/osso/.config/claude/.active-profile"
 allowed_subjects = ["*"]
 access = ["read"]
 
-# User-approved: Pi reads the default and gc Claude profile credentials.
+# User-approved: installed Pi and dev Pi (node) read Claude profile credentials.
 [[shared_paths]]
 path = "/home/osso/.config/claude/default.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
+allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
 access = ["read"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/gc.credentials.json"
+allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+access = ["read"]
+
+[[shared_paths]]
+path = "/home/osso/.config/claude/claude-agent.credentials.json"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
 access = ["read"]
+
+# User-approved: Pi Claude bridge reads/writes Claude transcripts.
+[[shared_paths]]
+path = "/home/osso/.config/claude/projects"
+allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
+access = ["read", "write"]
+
+# User-approved: bash maintains Claude session pid records.
+[[shared_paths]]
+path = "/home/osso/.config/claude/sessions"
+allowed_subjects = ["exe:/usr/bin/bash"]
+access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/archive"
@@ -163,12 +180,16 @@ path = "/home/osso/.local/state/pi"
 owner = "pi"
 allowed_subjects = []
 
-# Pyrun runtime: uv Python spawned by Pi opens the control DB and sidecars.
+# User-approved Pi control DB clients: Pyrun/system Python, dev Pi node, sqlite3, bun.
 [[shared_paths]]
 path = "/home/osso/.local/state/pi/control.sqlite"
 path_prefix = true
 allowed_subjects = [
-  "with-ancestor:exe-prefix:/home/osso/.local/share/uv/python/|exe:/home/osso/.local/share/pi/pi",
+  "exe-prefix:/home/osso/.local/share/uv/python/",
+  "exe:/usr/bin/python3.14",
+  "exe:/usr/bin/node",
+  "exe:/usr/bin/sqlite3",
+  "exe:/home/osso/.local/bin/bun",
 ]
 access = ["read", "write"]
 
@@ -692,6 +713,12 @@ allowed_subjects = []
 path = "/home/osso/.config/gcloud"
 owner = "gcloud"
 allowed_subjects = []
+
+# gcloud CLI runs as system python3.14; user-approved when launched by Pi.
+[[shared_paths]]
+path = "/home/osso/.config/gcloud"
+allowed_subjects = ["with-ancestor:exe:/usr/bin/python3.14|exe:/home/osso/.local/share/pi/pi"]
+access = ["read", "write"]
 
 [[owned_paths]]
 path = "/home/osso/.config/ghidra"

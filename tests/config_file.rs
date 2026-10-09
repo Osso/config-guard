@@ -191,24 +191,20 @@ fn osso_config_allows_pi_state_access() {
 }
 
 #[test]
-fn osso_config_allows_pi_spawned_pyrun_for_pi_state_only() {
+fn osso_config_allows_observed_control_db_clients() {
     let policy = Policy::new(parse_osso_config());
-    let python =
-        "/home/osso/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/bin/python3.12";
-    let control_db = "/home/osso/.local/state/pi/control.sqlite";
-    let pyrun = ProcessSubject {
-        executable: PathBuf::from(python),
-        command: vec!["python3.12".to_string()],
-        ancestors: vec![PathBuf::from("/home/osso/.local/share/pi/pi")],
-    };
-    let detached = ProcessSubject {
-        ancestors: vec![PathBuf::from("/usr/bin/zsh")],
-        ..pyrun.clone()
-    };
-
-    let pi = "/home/osso/.local/share/pi/pi";
     let read = config_guard::policy::AccessKind::Read;
     let write = config_guard::policy::AccessKind::Write;
+    let control_db = "/home/osso/.local/state/pi/control.sqlite";
+    let clients = [
+        exe_subject(
+            "/home/osso/.local/share/uv/python/cpython-3.12.12-linux-x86_64-gnu/bin/python3.12",
+        ),
+        exe_subject("/usr/bin/python3.14"),
+        exe_subject("/usr/bin/node"),
+        exe_subject("/usr/bin/sqlite3"),
+        exe_subject("/home/osso/.local/bin/bun"),
+    ];
 
     for path in [
         control_db,
@@ -216,42 +212,35 @@ fn osso_config_allows_pi_spawned_pyrun_for_pi_state_only() {
         "/home/osso/.local/state/pi/control.sqlite-shm",
     ] {
         for access in [read, write] {
-            assert_eq!(
-                policy.decide(&pyrun, path, access),
-                Decision::Allow,
-                "{path}"
-            );
+            for client in &clients {
+                assert_eq!(
+                    policy.decide(client, path, access),
+                    Decision::Allow,
+                    "{} {path}",
+                    client.executable.display()
+                );
+            }
             assert!(
                 matches!(
-                    policy.decide(&detached, path, access),
+                    policy.decide(&subject("cat"), path, access),
                     Decision::Prompt { .. }
                 ),
-                "Pi-less python {path}"
+                "cat {path}"
             );
-            for other in ["sqlite3", "node", "bun"] {
-                for untrusted in [subject(other), subject_with_ancestor(other, pi)] {
-                    assert!(
-                        matches!(
-                            policy.decide(&untrusted, path, access),
-                            Decision::Prompt { .. }
-                        ),
-                        "{other} {path}"
-                    );
-                }
-            }
         }
     }
 
+    let node = exe_subject("/usr/bin/node");
     assert!(matches!(
         policy.decide(
-            &pyrun,
+            &node,
             control_db,
             config_guard::policy::AccessKind::DestructiveWrite
         ),
         Decision::Prompt { .. }
     ));
     assert!(matches!(
-        policy.decide(&pyrun, "/home/osso/.local/state/pi/other.json", read),
+        policy.decide(&node, "/home/osso/.local/state/pi/other.json", read),
         Decision::Prompt { .. }
     ));
 }
@@ -267,25 +256,6 @@ fn osso_config_allows_generic_node_to_read_pi_installation() {
     );
 
     assert_eq!(decision, Decision::Allow);
-}
-
-#[test]
-fn osso_config_does_not_allow_generic_node_for_pi_state() {
-    let policy = Policy::new(parse_osso_config());
-
-    let decision = policy.decide(
-        &subject("node"),
-        "/home/osso/.local/state/pi/control.sqlite-wal",
-        config_guard::policy::AccessKind::Write,
-    );
-
-    assert!(matches!(
-        decision,
-        Decision::Prompt {
-            reason: DecisionReason::CrossOwnerWrite,
-            ..
-        }
-    ));
 }
 
 #[test]
@@ -395,79 +365,119 @@ fn osso_config_allows_any_reader_for_non_secret_claude_files() {
 }
 
 #[test]
-fn osso_config_allows_pi_to_read_only_approved_claude_credentials() {
+fn osso_config_allows_observed_claude_credential_readers() {
     let policy = Policy::new(parse_osso_config());
-    let pi = ProcessSubject {
-        executable: PathBuf::from("/home/osso/.local/share/pi/pi"),
-        command: vec!["pi".to_string()],
-        ancestors: Vec::new(),
-    };
     let read = config_guard::policy::AccessKind::Read;
+    let write = config_guard::policy::AccessKind::Write;
+    let pi = exe_subject("/home/osso/.local/share/pi/pi");
+    let node = exe_subject("/usr/bin/node");
+    let default_credentials = "/home/osso/.config/claude/default.credentials.json";
+    let gc_credentials = "/home/osso/.config/claude/gc.credentials.json";
+    let agent_credentials = "/home/osso/.config/claude/claude-agent.credentials.json";
+    let main_credentials = "/home/osso/.config/claude/.credentials.json";
 
-    for approved in [
-        "/home/osso/.config/claude/default.credentials.json",
-        "/home/osso/.config/claude/gc.credentials.json",
-    ] {
-        assert_eq!(
-            policy.decide(&pi, approved, read),
-            Decision::Allow,
-            "{approved}"
-        );
+    let allowed = [
+        (&pi, default_credentials),
+        (&pi, gc_credentials),
+        (&pi, agent_credentials),
+        (&node, default_credentials),
+        (&node, gc_credentials),
+    ];
+    for (reader, path) in allowed {
+        assert_eq!(policy.decide(reader, path, read), Decision::Allow, "{path}");
         assert!(
-            matches!(
-                policy.decide(&pi, approved, config_guard::policy::AccessKind::Write),
-                Decision::Prompt { .. }
-            ),
-            "pi writing {approved}"
+            matches!(policy.decide(reader, path, write), Decision::Prompt { .. }),
+            "write {path}"
         );
-        for other in ["node", "python3.14", "rg", "cat"] {
+    }
+
+    let prompted = [
+        (&pi, main_credentials),
+        (&node, main_credentials),
+        (&node, agent_credentials),
+    ];
+    for (reader, path) in prompted {
+        assert!(
+            matches!(policy.decide(reader, path, read), Decision::Prompt { .. }),
+            "{} reading {path}",
+            reader.executable.display()
+        );
+    }
+    for other in ["python3.14", "rg", "cat"] {
+        for path in [
+            default_credentials,
+            gc_credentials,
+            agent_credentials,
+            main_credentials,
+        ] {
             assert!(
                 matches!(
-                    policy.decide(&subject(other), approved, read),
+                    policy.decide(&subject(other), path, read),
                     Decision::Prompt { .. }
                 ),
-                "{other} reading {approved}"
+                "{other} reading {path}"
             );
         }
-    }
-    for other_file in [
-        "/home/osso/.config/claude/.credentials.json",
-        "/home/osso/.config/claude/claude-agent.credentials.json",
-    ] {
-        assert!(
-            matches!(
-                policy.decide(&pi, other_file, read),
-                Decision::Prompt { .. }
-            ),
-            "pi reading {other_file}"
-        );
     }
 }
 
 #[test]
-fn osso_config_keeps_claude_credentials_prompted() {
+fn osso_config_allows_pi_claude_transcripts_and_bash_session_records() {
     let policy = Policy::new(parse_osso_config());
+    let read = config_guard::policy::AccessKind::Read;
+    let write = config_guard::policy::AccessKind::Write;
+    let transcript = "/home/osso/.config/claude/projects/-home-osso-Repos-pi/79e76cab-228b-434c-bcca-2844da811613.jsonl";
+    let session_record = "/home/osso/.config/claude/sessions/3238644.json";
 
-    for path in [
-        "/home/osso/.config/claude/.credentials.json",
-        "/home/osso/.config/claude/default.credentials.json",
-        "/home/osso/.config/claude/claude-agent.credentials.json",
-    ] {
-        let decision = policy.decide(
-            &subject("node"),
-            path,
-            config_guard::policy::AccessKind::Read,
-        );
-        assert!(
-            matches!(
-                decision,
-                Decision::Prompt {
-                    reason: DecisionReason::SensitiveReadByDevTool,
-                    ..
-                }
+    for access in [read, write] {
+        assert_eq!(
+            policy.decide(
+                &exe_subject("/home/osso/.local/share/pi/pi"),
+                transcript,
+                access
             ),
-            "node reading {path}"
+            Decision::Allow
         );
+        assert_eq!(
+            policy.decide(&subject("bash"), session_record, access),
+            Decision::Allow
+        );
+        assert!(matches!(
+            policy.decide(&subject("cat"), transcript, access),
+            Decision::Prompt { .. }
+        ));
+        assert!(matches!(
+            policy.decide(&subject("cat"), session_record, access),
+            Decision::Prompt { .. }
+        ));
+    }
+}
+
+#[test]
+fn osso_config_allows_pi_launched_gcloud_python() {
+    let policy = Policy::new(parse_osso_config());
+    let read = config_guard::policy::AccessKind::Read;
+    let write = config_guard::policy::AccessKind::Write;
+    let active_config = "/home/osso/.config/gcloud/active_config";
+    let pi = "/home/osso/.local/share/pi/pi";
+
+    for access in [read, write] {
+        assert_eq!(
+            policy.decide(
+                &subject_with_ancestor("python3.14", pi),
+                active_config,
+                access
+            ),
+            Decision::Allow
+        );
+        assert!(matches!(
+            policy.decide(&subject("python3.14"), active_config, access),
+            Decision::Prompt { .. }
+        ));
+        assert!(matches!(
+            policy.decide(&subject_with_ancestor("node", pi), active_config, access),
+            Decision::Prompt { .. }
+        ));
     }
 }
 
@@ -933,6 +943,14 @@ fn subject(name: &str) -> ProcessSubject {
     ProcessSubject {
         executable: PathBuf::from(format!("/usr/bin/{name}")),
         command: vec![name.to_string()],
+        ancestors: Vec::new(),
+    }
+}
+
+fn exe_subject(executable: &str) -> ProcessSubject {
+    ProcessSubject {
+        executable: PathBuf::from(executable),
+        command: Vec::new(),
         ancestors: Vec::new(),
     }
 }
