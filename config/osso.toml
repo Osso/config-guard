@@ -67,7 +67,10 @@ access = ["read"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/claude-agent.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
+allowed_subjects = [
+  "exe:/home/osso/.local/share/pi/pi",
+  "with-ancestor:exe:/usr/bin/node|exe:/home/osso/.local/share/pi/pi",
+]
 access = ["read"]
 
 # User-approved: Pi Claude bridge reads/writes Claude transcripts.

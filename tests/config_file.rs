@@ -391,6 +391,19 @@ fn osso_config_allows_observed_claude_credential_readers() {
         );
     }
 
+    let pi_node = ProcessSubject {
+        ancestors: vec![PathBuf::from("/home/osso/.local/share/pi/pi")],
+        ..exe_subject("/usr/bin/node")
+    };
+    assert_eq!(
+        policy.decide(&pi_node, agent_credentials, read),
+        Decision::Allow
+    );
+    assert!(matches!(
+        policy.decide(&pi_node, agent_credentials, write),
+        Decision::Prompt { .. }
+    ));
+
     let prompted = [
         (&pi, main_credentials),
         (&node, main_credentials),
