@@ -211,15 +211,6 @@ owner = "rtk"
 allowed_subjects = ["rtk"]
 
 [[owned_paths]]
-path = "/home/osso/.local/share/gvfs-metadata"
-owner = "gvfsd-metadata"
-allowed_subjects = [
-  "gvfsd-metadata",
-  "thunar",
-  "tradebot-desktop",
-]
-
-[[owned_paths]]
 path = "/home/osso/.local/state/qdrant"
 owner = "qdrant"
 allowed_subjects = [

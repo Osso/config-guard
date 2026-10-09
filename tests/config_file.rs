@@ -73,6 +73,33 @@ fn osso_config_leaves_nanorc_unprotected() {
 }
 
 #[test]
+fn osso_config_leaves_gvfs_metadata_unprotected() {
+    use config_guard::policy::AccessKind::{DestructiveWrite, Read, Write};
+    let policy = Policy::new(parse_osso_config());
+    for reader in ["node", "python3", "godot", "cat"] {
+        for path in [
+            "/home/osso/.local/share/gvfs-metadata/root",
+            "/home/osso/.local/share/gvfs-metadata/root-12345678.log",
+        ] {
+            for access in [Read, Write, DestructiveWrite] {
+                assert_eq!(
+                    policy.decide(&subject(reader), path, access),
+                    Decision::Allow
+                );
+            }
+        }
+        assert!(matches!(
+            policy.decide(
+                &subject(reader),
+                "/home/osso/.local/share/rtk/config.json",
+                Read
+            ),
+            Decision::Prompt { .. }
+        ));
+    }
+}
+
+#[test]
 fn osso_config_file_parses() {
     parse_osso_config();
 }
@@ -821,11 +848,6 @@ fn osso_config_allows_observed_application_workflows() {
         (
             "tradebot-desktop",
             "/home/osso/.local/share/tradebot/tradebot.sqlite3",
-            config_guard::policy::AccessKind::Read,
-        ),
-        (
-            "tradebot-desktop",
-            "/home/osso/.local/share/gvfs-metadata/root",
             config_guard::policy::AccessKind::Read,
         ),
         (
