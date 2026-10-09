@@ -1,4 +1,4 @@
-use super::{parse_osso_config, subject};
+use super::{parse_osso_config, subject, subject_with_ancestor};
 use config_guard::policy::{AccessKind, Decision, Policy};
 
 #[test]
@@ -24,6 +24,28 @@ fn osso_config_allows_noctalia_niri_helpers() {
     );
 
     assert_eq!(grep_read, Decision::Allow);
+}
+
+#[test]
+fn osso_config_allows_quickshell_sed_temporary_files() {
+    let policy = Policy::new(parse_osso_config());
+    let sed = subject_with_ancestor("sed", "/usr/bin/quickshell");
+    let temporary_file = "/home/osso/.config/niri/sedKuZcGZ";
+    for access in [AccessKind::Read, AccessKind::Write] {
+        assert_eq!(policy.decide(&sed, temporary_file, access), Decision::Allow);
+        assert!(matches!(
+            policy.decide(&subject("sed"), temporary_file, access),
+            Decision::Prompt { .. }
+        ));
+        assert!(matches!(
+            policy.decide(&sed, "/home/osso/.config/niri/config.kdl", access),
+            Decision::Prompt { .. }
+        ));
+    }
+    assert!(matches!(
+        policy.decide(&sed, temporary_file, AccessKind::DestructiveWrite),
+        Decision::Prompt { .. }
+    ));
 }
 
 #[test]

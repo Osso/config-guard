@@ -101,6 +101,8 @@ Local policy file:
 
 - [x] Parse `config/osso.toml`.
 - [x] Allow known owners configured in `config/osso.toml`.
+- [x] Share Claude project transcripts for read only by exact executable `/usr/bin/zstd` with `/usr/bin/bash` ancestor; transcript writes and credential reads remain prompted.
+- [x] Allow `/usr/bin/sed` with `/usr/bin/quickshell` ancestor to read/write Niri temporary files whose names begin `sed`; unrelated Niri files, standalone sed and destructive writes remain prompted.
 - [x] Deny access to `$HOME/.config/go/telemetry` data without prompting using owner `telemetry-disabled` and `deny_non_owner`; retain a more-specific Go-owned `mode` file shared for read by all subjects, so tools can honor the persisted `off` switch without dialogs. Non-Go writes to `mode` remain prompted.
 - [x] Keep Docker Buildx access to `$HOME/.kube/config` prompted, including Compose-launched Buildx. Local Docker builds must avoid reading it instead of receiving a credential exception; preserve configured Kubernetes owners.
 - [x] Leave `$HOME/.config/dconf` unprotected; it is shared desktop settings state, not credential material.

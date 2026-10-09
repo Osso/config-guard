@@ -496,6 +496,31 @@ fn osso_config_allows_observed_claude_credential_readers() {
 }
 
 #[test]
+fn osso_config_allows_shell_zstd_transcript_reads_only() {
+    use config_guard::policy::AccessKind::{Read, Write};
+    let policy = Policy::new(parse_osso_config());
+    let archiver = subject_with_ancestor("zstd", "/usr/bin/bash");
+    let transcript = "/home/osso/.config/claude/projects/-syncthing-Sync-Projects-world-of-osso-game-engine/bcb1b33b-9179-4690-bf3f-e021d24a9ed2.jsonl";
+    assert_eq!(policy.decide(&archiver, transcript, Read), Decision::Allow);
+    assert!(matches!(
+        policy.decide(&archiver, transcript, Write),
+        Decision::Prompt { .. }
+    ));
+    assert!(matches!(
+        policy.decide(&subject("zstd"), transcript, Read),
+        Decision::Prompt { .. }
+    ));
+    assert!(matches!(
+        policy.decide(
+            &archiver,
+            "/home/osso/.config/claude/default.credentials.json",
+            Read
+        ),
+        Decision::Prompt { .. }
+    ));
+}
+
+#[test]
 fn osso_config_allows_pi_claude_transcripts_and_bash_session_records() {
     let policy = Policy::new(parse_osso_config());
     let read = config_guard::policy::AccessKind::Read;

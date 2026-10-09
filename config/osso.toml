@@ -82,6 +82,12 @@ path = "/home/osso/.config/claude/projects"
 allowed_subjects = ["exe:/home/osso/.local/share/pi.old/pi"]
 access = ["read"]
 
+# Midnight transcript compression runs zstd from a bash service.
+[[shared_paths]]
+path = "/home/osso/.config/claude/projects"
+allowed_subjects = ["with-ancestor:exe:/usr/bin/zstd|exe:/usr/bin/bash"]
+access = ["read"]
+
 # User-approved: bash maintains Claude session pid records.
 [[shared_paths]]
 path = "/home/osso/.config/claude/sessions"
@@ -865,6 +871,13 @@ allowed_subjects = []
 [[shared_paths]]
 path = "/home/osso/.config/niri/noctalia.kdl"
 allowed_subjects = ["cp", "sed"]
+access = ["read", "write"]
+
+# sed -i creates random sedXXXXXX files beside the Noctalia include.
+[[shared_paths]]
+path = "/home/osso/.config/niri/sed"
+path_prefix = true
+allowed_subjects = ["with-ancestor:exe:/usr/bin/sed|exe:/usr/bin/quickshell"]
 access = ["read", "write"]
 
 [[shared_paths]]
