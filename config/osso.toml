@@ -502,6 +502,12 @@ path = "/home/osso/.kube"
 owner = "kubectl"
 allowed_subjects = ["flux", "k9s"]
 
+# Observed Docker Compose builds probe Kubernetes configuration through Buildx.
+[[shared_paths]]
+path = "/home/osso/.kube/config"
+allowed_subjects = ["with-ancestor:exe:/usr/lib/docker/cli-plugins/docker-buildx|exe:/usr/lib/docker/cli-plugins/docker-compose"]
+access = ["read"]
+
 [[shared_paths]]
 path = "/home/osso/.config/git"
 allowed_subjects = ["git", "git-remote-http", "gh", "github", "gitlab"]
