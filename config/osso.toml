@@ -860,30 +860,11 @@ path = "/home/osso/.config/nano"
 owner = "nano"
 allowed_subjects = []
 
-[[owned_paths]]
-path = "/home/osso/.config/niri"
-owner = "niri"
-allowed_subjects = []
-
-# noctalia-shell regenerates this include file on every theme apply, using one
-# cp plus ~60 sed -i invocations. Without these rules each invocation raises a
-# separate cross-owner prompt and the theme file is left half-substituted.
+# nanorc contains editor settings, not credentials; Niri configuration is unowned.
 [[shared_paths]]
-path = "/home/osso/.config/niri/noctalia.kdl"
-allowed_subjects = ["cp", "sed"]
-access = ["read", "write"]
-
-# sed -i creates random sedXXXXXX files beside the Noctalia include.
-[[shared_paths]]
-path = "/home/osso/.config/niri/sed"
-path_prefix = true
-allowed_subjects = ["with-ancestor:exe:/usr/bin/sed|exe:/usr/bin/quickshell"]
-access = ["read", "write"]
-
-[[shared_paths]]
-path = "/home/osso/.config/niri/config.kdl"
-allowed_subjects = ["grep"]
-access = ["read"]
+path = "/home/osso/.config/nano/nanorc"
+allowed_subjects = ["*"]
+access = ["read", "write", "destructive-write"]
 
 [[owned_paths]]
 path = "/home/osso/.config/noctalia"

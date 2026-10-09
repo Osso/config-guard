@@ -51,6 +51,28 @@ fn osso_config_shares_telemetry_off_switch_and_denies_data_access() {
 }
 
 #[test]
+fn osso_config_leaves_nanorc_unprotected() {
+    use config_guard::policy::AccessKind::{DestructiveWrite, Read, Write};
+    let policy = Policy::new(parse_osso_config());
+    for reader in ["node", "python3", "sed", "bash"] {
+        for access in [Read, Write, DestructiveWrite] {
+            assert_eq!(
+                policy.decide(&subject(reader), "/home/osso/.config/nano/nanorc", access),
+                Decision::Allow
+            );
+            assert!(matches!(
+                policy.decide(
+                    &subject(reader),
+                    "/home/osso/.config/nano/other-state",
+                    access
+                ),
+                Decision::Prompt { .. }
+            ));
+        }
+    }
+}
+
+#[test]
 fn osso_config_file_parses() {
     parse_osso_config();
 }

@@ -102,7 +102,6 @@ Local policy file:
 - [x] Parse `config/osso.toml`.
 - [x] Allow known owners configured in `config/osso.toml`.
 - [x] Share Claude project transcripts for read only by exact executable `/usr/bin/zstd` with `/usr/bin/bash` ancestor; transcript writes and credential reads remain prompted.
-- [x] Allow `/usr/bin/sed` with `/usr/bin/quickshell` ancestor to read/write Niri temporary files whose names begin `sed`; unrelated Niri files, standalone sed and destructive writes remain prompted.
 - [x] Deny access to `$HOME/.config/go/telemetry` data without prompting using owner `telemetry-disabled` and `deny_non_owner`; retain a more-specific Go-owned `mode` file shared for read by all subjects, so tools can honor the persisted `off` switch without dialogs. Non-Go writes to `mode` remain prompted.
 - [x] Keep Docker Buildx access to `$HOME/.kube/config` prompted, including Compose-launched Buildx. Local Docker builds must avoid reading it instead of receiving a credential exception; preserve configured Kubernetes owners.
 - [x] Leave `$HOME/.config/dconf` unprotected; it is shared desktop settings state, not credential material.
@@ -127,7 +126,7 @@ Local policy file:
 - [x] Share `$HOME/.config/claude/projects` for read and write by exact executable `$HOME/.local/share/pi/pi` (Pi Claude bridge transcripts), for read only by `$HOME/.local/share/pi.old/pi`, and `$HOME/.config/claude/sessions` for read and write by `/usr/bin/bash`.
 - [x] Share `$HOME/.config/gcloud` for read and write by `/usr/bin/python3.14` (the gcloud CLI interpreter) only with ancestor `$HOME/.local/share/pi/pi`; Pi-less Python and other subjects remain prompted.
 - [x] Share non-secret Claude config files `$HOME/.config/claude/.active-profile`, `settings.json`, and `.git/info/exclude` for read access by all subjects; writes stay protected and credential files (`*.credentials.json`) keep prompting dev tools.
-- [x] Allow the repeatable Noctalia Niri include workflow to use `cp` and `sed` for read/write access to `$HOME/.config/niri/noctalia.kdl` and `grep` for read access to `$HOME/.config/niri/config.kdl`; keep other durable allow rules tied to an owner, shared resource, or repeatable workflow rather than ad hoc copy commands.
+- [x] Leave `$HOME/.config/niri` unowned, with no helper-specific exceptions; allow all access kinds to `$HOME/.config/nano/nanorc` for all subjects while keeping unrelated Nano files and Noctalia configuration protected.
 
 CLI and deployment:
 
@@ -185,7 +184,7 @@ CLI and deployment:
 - `tests/process_identity.rs` - process identity parsing contract.
 - `tests/learning.rs` - audit learning root selection and alias mapping.
 - `tests/reconcile.rs` - reconcile planning and apply behavior.
-- `tests/config_file.rs` - local `config/osso.toml` policy expectations, including unowned Thunar config and WoW Sim state, Noctalia Niri helper scope, and ancestry-scoped `sqlite3` and `systemd-executor` access to Firefox backup data.
+- `tests/config_file.rs` - local `config/osso.toml` policy expectations, including unowned Thunar config and WoW Sim state, unprotected Niri configuration and nanorc, and ancestry-scoped `sqlite3` and `systemd-executor` access to Firefox backup data.
 - `tests/config_file/firefox.rs` - Firefox startup access to Firefox-owned crash-helper state.
 - `tests/deployment.rs` - static audit-mode unit and deploy activation-script contract.
 - `src/fanotify.rs` unit tests - mode masks, merged close classification, overflow handling, scope filtering, unknown-subject evaluation, directory walking, and excluded-tree behavior.
