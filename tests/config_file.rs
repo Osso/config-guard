@@ -30,7 +30,7 @@ fn osso_config_allows_known_owner() {
 }
 
 #[test]
-fn osso_config_allows_compose_buildx_to_read_kube_config_only() {
+fn osso_config_keeps_compose_buildx_kube_config_access_prompted() {
     use config_guard::policy::AccessKind::{DestructiveWrite, Read, Write};
     let policy = Policy::new(parse_osso_config());
     let buildx = "/usr/lib/docker/cli-plugins/docker-buildx";
@@ -40,7 +40,10 @@ fn osso_config_allows_compose_buildx_to_read_kube_config_only() {
         ..exe_subject(buildx)
     };
     let kube_config = "/home/osso/.kube/config";
-    assert_eq!(policy.decide(&client, kube_config, Read), Decision::Allow);
+    assert!(matches!(
+        policy.decide(&client, kube_config, Read),
+        Decision::Prompt { .. }
+    ));
     for access in [Write, DestructiveWrite] {
         assert!(matches!(
             policy.decide(&client, kube_config, access),

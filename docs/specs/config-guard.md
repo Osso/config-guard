@@ -101,7 +101,7 @@ Local policy file:
 
 - [x] Parse `config/osso.toml`.
 - [x] Allow known owners configured in `config/osso.toml`.
-- [x] Allow `/usr/lib/docker/cli-plugins/docker-buildx` to read `$HOME/.kube/config` only with ancestor `/usr/lib/docker/cli-plugins/docker-compose`; keep its writes, sibling files, and Buildx without that ancestor prompted.
+- [x] Keep Docker Buildx access to `$HOME/.kube/config` prompted, including Compose-launched Buildx. Local Docker builds must avoid reading it instead of receiving a credential exception; preserve configured Kubernetes owners.
 - [x] Leave `$HOME/.config/dconf` unprotected; it is shared desktop settings state, not credential material.
 - [x] Leave `$HOME/.config/Thunar` unowned so non-owner access is allowed; retain existing Thunar allowances for shared desktop data.
 - [x] Leave `$HOME/.local/share/wow-sim` unowned under the monitored `$HOME/.local/share` root so non-owner writes are allowed.
