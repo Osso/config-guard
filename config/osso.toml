@@ -497,9 +497,22 @@ allowed_subjects = [
   "systemd-xdg-autostart-condition",
 ]
 
+# User denied telemetry: data access is denied without dialogs.
+[[owned_paths]]
+path = "/home/osso/.config/go/telemetry"
+owner = "telemetry-disabled"
+deny_non_owner = true
+allowed_subjects = []
+
+# Tools must read the persisted off switch; only Go owns its writes.
+[[owned_paths]]
+path = "/home/osso/.config/go/telemetry/mode"
+owner = "go"
+allowed_subjects = []
+
 [[shared_paths]]
 path = "/home/osso/.config/go/telemetry/mode"
-allowed_subjects = ["with-ancestor:exe:/usr/lib/go/pkg/tool/linux_amd64/compile|exe:/usr/lib/go/bin/go"]
+allowed_subjects = ["*"]
 access = ["read"]
 
 [[owned_paths]]

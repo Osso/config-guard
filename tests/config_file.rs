@@ -11,7 +11,7 @@ use config_guard::policy::{Decision, DecisionReason, Policy, PolicyConfig, Proce
 use std::path::PathBuf;
 
 #[test]
-fn osso_config_allows_go_compiler_telemetry_mode_reads_only() {
+fn osso_config_shares_telemetry_off_switch_and_denies_data_access() {
     use config_guard::policy::AccessKind::{Read, Write};
     let policy = Policy::new(parse_osso_config());
     let compiler = "/usr/lib/go/pkg/tool/linux_amd64/compile";
@@ -25,10 +25,29 @@ fn osso_config_allows_go_compiler_telemetry_mode_reads_only() {
         policy.decide(&client, mode, Write),
         Decision::Prompt { .. }
     ));
-    assert!(matches!(
-        policy.decide(&exe_subject(compiler), mode, Read),
-        Decision::Prompt { .. }
-    ));
+    for reader in [
+        exe_subject(compiler),
+        exe_subject("/usr/lib/go/bin/gofmt"),
+        exe_subject("/usr/lib/go/pkg/tool/linux_amd64/vet"),
+    ] {
+        assert_eq!(policy.decide(&reader, mode, Read), Decision::Allow);
+        assert!(matches!(
+            policy.decide(&reader, mode, Write),
+            Decision::Prompt { .. }
+        ));
+    }
+    for reader in [exe_subject("/usr/lib/go/bin/go"), client, subject("cat")] {
+        for access in [Read, Write] {
+            assert_eq!(
+                policy.decide(
+                    &reader,
+                    "/home/osso/.config/go/telemetry/local/weekends",
+                    access
+                ),
+                Decision::Deny
+            );
+        }
+    }
 }
 
 #[test]

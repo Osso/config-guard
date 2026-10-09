@@ -101,7 +101,7 @@ Local policy file:
 
 - [x] Parse `config/osso.toml`.
 - [x] Allow known owners configured in `config/osso.toml`.
-- [x] Allow `/usr/lib/go/pkg/tool/linux_amd64/compile` with a `/usr/lib/go/bin/go` ancestor to read only `$HOME/.config/go/telemetry/mode`; writes and compiler processes without that ancestor remain prompted.
+- [x] Deny access to `$HOME/.config/go/telemetry` data without prompting using owner `telemetry-disabled` and `deny_non_owner`; retain a more-specific Go-owned `mode` file shared for read by all subjects, so tools can honor the persisted `off` switch without dialogs. Non-Go writes to `mode` remain prompted.
 - [x] Keep Docker Buildx access to `$HOME/.kube/config` prompted, including Compose-launched Buildx. Local Docker builds must avoid reading it instead of receiving a credential exception; preserve configured Kubernetes owners.
 - [x] Leave `$HOME/.config/dconf` unprotected; it is shared desktop settings state, not credential material.
 - [x] Leave `$HOME/.config/Thunar` unowned so non-owner access is allowed; retain existing Thunar allowances for shared desktop data.
