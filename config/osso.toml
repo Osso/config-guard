@@ -76,6 +76,12 @@ path = "/home/osso/.config/claude/projects"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
 access = ["read", "write"]
 
+# Observed previous Pi runtime reading transcripts during runtime replacement.
+[[shared_paths]]
+path = "/home/osso/.config/claude/projects"
+allowed_subjects = ["exe:/home/osso/.local/share/pi.old/pi"]
+access = ["read"]
+
 # User-approved: bash maintains Claude session pid records.
 [[shared_paths]]
 path = "/home/osso/.config/claude/sessions"

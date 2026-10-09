@@ -451,6 +451,38 @@ fn osso_config_allows_pi_claude_transcripts_and_bash_session_records() {
 }
 
 #[test]
+fn osso_config_allows_previous_pi_transcript_reads_only() {
+    let policy = Policy::new(parse_osso_config());
+    let previous_pi = exe_subject("/home/osso/.local/share/pi.old/pi");
+    let transcript = "/home/osso/.config/claude/projects/-tmp-pi-endturn-probe/2e898904-7768-43d5-9246-123d5c0a88af.jsonl";
+    assert_eq!(
+        policy.decide(
+            &previous_pi,
+            transcript,
+            config_guard::policy::AccessKind::Read
+        ),
+        Decision::Allow
+    );
+    for access in [
+        config_guard::policy::AccessKind::Write,
+        config_guard::policy::AccessKind::DestructiveWrite,
+    ] {
+        assert!(matches!(
+            policy.decide(&previous_pi, transcript, access),
+            Decision::Prompt { .. }
+        ));
+    }
+    assert!(matches!(
+        policy.decide(
+            &previous_pi,
+            "/home/osso/.config/claude/.credentials.json",
+            config_guard::policy::AccessKind::Read
+        ),
+        Decision::Prompt { .. }
+    ));
+}
+
+#[test]
 fn osso_config_allows_pi_launched_gcloud_python() {
     let policy = Policy::new(parse_osso_config());
     let read = config_guard::policy::AccessKind::Read;
