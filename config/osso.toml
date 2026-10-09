@@ -497,6 +497,11 @@ allowed_subjects = [
   "systemd-xdg-autostart-condition",
 ]
 
+[[shared_paths]]
+path = "/home/osso/.config/go/telemetry/mode"
+allowed_subjects = ["with-ancestor:exe:/usr/lib/go/pkg/tool/linux_amd64/compile|exe:/usr/lib/go/bin/go"]
+access = ["read"]
+
 [[owned_paths]]
 path = "/home/osso/.kube"
 owner = "kubectl"

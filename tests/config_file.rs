@@ -11,6 +11,27 @@ use config_guard::policy::{Decision, DecisionReason, Policy, PolicyConfig, Proce
 use std::path::PathBuf;
 
 #[test]
+fn osso_config_allows_go_compiler_telemetry_mode_reads_only() {
+    use config_guard::policy::AccessKind::{Read, Write};
+    let policy = Policy::new(parse_osso_config());
+    let compiler = "/usr/lib/go/pkg/tool/linux_amd64/compile";
+    let mode = "/home/osso/.config/go/telemetry/mode";
+    let client = ProcessSubject {
+        ancestors: vec![PathBuf::from("/usr/lib/go/bin/go")],
+        ..exe_subject(compiler)
+    };
+    assert_eq!(policy.decide(&client, mode, Read), Decision::Allow);
+    assert!(matches!(
+        policy.decide(&client, mode, Write),
+        Decision::Prompt { .. }
+    ));
+    assert!(matches!(
+        policy.decide(&exe_subject(compiler), mode, Read),
+        Decision::Prompt { .. }
+    ));
+}
+
+#[test]
 fn osso_config_file_parses() {
     parse_osso_config();
 }
