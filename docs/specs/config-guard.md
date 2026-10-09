@@ -25,7 +25,7 @@ Policy decisions:
 - [x] Prompt on cross-owner writes with a write-specific reason.
 - [x] Prompt when configured dev tools read sensitive paths.
 - [x] Apply an explicit prompt deny to the current event without mutating static or on-disk policy; runtime reuse is defined below.
-- [x] Log each authd or command prompt dispatch to stderr as `config_guard_prompt`, including backend, escaped subject executable, target path, and reason. Do not log environment, arguments, passwords, or file contents; cache hits and noninteractive defaults do not dispatch prompts. Dispatch logging does not assert that a dialog was displayed.
+- [x] Log each authd or command prompt dispatch to stderr as `config_guard_prompt`, including backend, escaped subject executable, target path, reason, and ancestor executable paths. Do not log environment, arguments, passwords, or file contents; cache hits and noninteractive defaults do not dispatch prompts. Dispatch logging does not assert that a dialog was displayed.
 - [ ] Keep ad hoc copy operations against protected configuration trees out of durable allow policy unless a stable owner or workflow justifies them.
 
 Audit and guard runtime:

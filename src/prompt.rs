@@ -223,10 +223,14 @@ impl Prompt for AuthdPrompt {
 }
 
 fn log_prompt_dispatch(backend: &str, request: &PromptRequest<'_>) {
-    eprintln!(
-        "config_guard_prompt backend={backend} subject={:?} path={:?} reason={:?}",
-        request.subject.executable, request.target_path, request.reason,
-    );
+    eprintln!("{}", format_prompt_dispatch(backend, request));
+}
+
+fn format_prompt_dispatch(backend: &str, request: &PromptRequest<'_>) -> String {
+    format!(
+        "config_guard_prompt backend={backend} subject={:?} path={:?} reason={:?} ancestors={:?}",
+        request.subject.executable, request.target_path, request.reason, request.subject.ancestors,
+    )
 }
 
 fn call_authd(
@@ -514,6 +518,27 @@ mod tests {
         assert_eq!(answer, PromptAnswer::Explicit(Decision::Allow));
         server.join().expect("server thread");
         let _ = fs::remove_file(socket_path);
+    }
+
+    #[test]
+    fn prompt_dispatch_line_lists_ancestor_executables() {
+        let subject = ProcessSubject {
+            executable: PathBuf::from("/usr/bin/node"),
+            command: vec!["node".to_string(), "--secret-arg".to_string()],
+            ancestors: vec![
+                PathBuf::from("/usr/bin/bash"),
+                PathBuf::from("/home/osso/.local/share/pi/pi"),
+            ],
+        };
+        let target_path = test_target_path();
+        let request = prompt_request(&subject, &target_path, Decision::Allow);
+
+        assert_eq!(
+            super::format_prompt_dispatch("authd", &request),
+            "config_guard_prompt backend=authd subject=\"/usr/bin/node\" \
+             path=\"/home/osso/.config/example\" reason=CrossOwnerRead \
+             ancestors=[\"/usr/bin/bash\", \"/home/osso/.local/share/pi/pi\"]"
+        );
     }
 
     fn prompt_request<'a>(
