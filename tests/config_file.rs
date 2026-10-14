@@ -500,12 +500,14 @@ fn osso_config_allows_observed_claude_credential_readers() {
     let default_credentials = "/home/osso/.config/claude/default.credentials.json";
     let gc_credentials = "/home/osso/.config/claude/gc.credentials.json";
     let agent_credentials = "/home/osso/.config/claude/claude-agent.credentials.json";
+    let alessio_credentials = "/home/osso/.config/claude/alessio.credentials.json";
     let main_credentials = "/home/osso/.config/claude/.credentials.json";
 
     let allowed = [
         (&pi, default_credentials),
         (&pi, gc_credentials),
         (&pi, agent_credentials),
+        (&pi, alessio_credentials),
         (&node, default_credentials),
         (&node, gc_credentials),
         (&node, agent_credentials),
@@ -518,7 +520,11 @@ fn osso_config_allows_observed_claude_credential_readers() {
         );
     }
 
-    let prompted = [(&pi, main_credentials), (&node, main_credentials)];
+    let prompted = [
+        (&pi, main_credentials),
+        (&node, main_credentials),
+        (&node, alessio_credentials),
+    ];
     for (reader, path) in prompted {
         assert!(
             matches!(policy.decide(reader, path, read), Decision::Prompt { .. }),
@@ -531,6 +537,7 @@ fn osso_config_allows_observed_claude_credential_readers() {
             default_credentials,
             gc_credentials,
             agent_credentials,
+            alessio_credentials,
             main_credentials,
         ] {
             assert!(
