@@ -503,6 +503,14 @@ fn osso_config_allows_observed_claude_credential_readers() {
     let alessio_credentials = "/home/osso/.config/claude/alessio.credentials.json";
     let gc_alessio_credentials = "/home/osso/.config/claude/gc-alessio.credentials.json";
     let main_credentials = "/home/osso/.config/claude/.credentials.json";
+    let writeback_temp = "/home/osso/.config/claude/.bridge-credentials-Ab12Cd/credentials.json";
+    let named = [
+        default_credentials,
+        gc_credentials,
+        agent_credentials,
+        alessio_credentials,
+        gc_alessio_credentials,
+    ];
     let bridge_read = [
         default_credentials,
         gc_credentials,
@@ -515,12 +523,26 @@ fn osso_config_allows_observed_claude_credential_readers() {
     for reader in [&pi, &node] {
         for path in bridge_read {
             assert_eq!(policy.decide(reader, path, read), Decision::Allow, "{path}");
-            assert!(
-                matches!(policy.decide(reader, path, write), Decision::Prompt { .. }),
+        }
+        for path in named.into_iter().chain([writeback_temp]) {
+            assert_eq!(
+                policy.decide(reader, path, write),
+                Decision::Allow,
                 "write {path}"
             );
         }
+        assert!(
+            matches!(
+                policy.decide(reader, main_credentials, write),
+                Decision::Prompt { .. }
+            ),
+            "write {main_credentials}"
+        );
     }
+    assert!(matches!(
+        policy.decide(&subject("python3.14"), writeback_temp, write),
+        Decision::Prompt { .. }
+    ));
 
     for other in ["python3.14", "rg", "cat"] {
         for path in bridge_read {

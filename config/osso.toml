@@ -54,31 +54,39 @@ path = "/home/osso/.config/claude/.active-profile"
 allowed_subjects = ["*"]
 access = ["read"]
 
-# User-approved: installed Pi and dev Pi (node) read Claude profile credentials.
+# User-approved: installed Pi and dev Pi (node) read Claude profile credentials and
+# write refreshed grants back to the named profiles.
 [[shared_paths]]
 path = "/home/osso/.config/claude/default.credentials.json"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
-access = ["read"]
+access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/gc.credentials.json"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
-access = ["read"]
+access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/claude-agent.credentials.json"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
-access = ["read"]
+access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/alessio.credentials.json"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
-access = ["read"]
+access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/gc-alessio.credentials.json"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
-access = ["read"]
+access = ["read", "write"]
+
+# Bridge named-profile writeback replaces each file atomically from this temp directory.
+[[shared_paths]]
+path = "/home/osso/.config/claude/.bridge-credentials-"
+path_prefix = true
+allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+access = ["write"]
 
 # The bridge selects and traces the live file owned by the active profile.
 [[shared_paths]]
