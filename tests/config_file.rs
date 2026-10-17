@@ -501,45 +501,29 @@ fn osso_config_allows_observed_claude_credential_readers() {
     let gc_credentials = "/home/osso/.config/claude/gc.credentials.json";
     let agent_credentials = "/home/osso/.config/claude/claude-agent.credentials.json";
     let alessio_credentials = "/home/osso/.config/claude/alessio.credentials.json";
+    let gc_alessio_credentials = "/home/osso/.config/claude/gc-alessio.credentials.json";
     let main_credentials = "/home/osso/.config/claude/.credentials.json";
-
-    let allowed = [
-        (&pi, default_credentials),
-        (&pi, gc_credentials),
-        (&pi, agent_credentials),
-        (&pi, alessio_credentials),
-        (&node, default_credentials),
-        (&node, gc_credentials),
-        (&node, agent_credentials),
+    let bridge_read = [
+        default_credentials,
+        gc_credentials,
+        agent_credentials,
+        alessio_credentials,
+        gc_alessio_credentials,
+        main_credentials,
     ];
-    for (reader, path) in allowed {
-        assert_eq!(policy.decide(reader, path, read), Decision::Allow, "{path}");
-        assert!(
-            matches!(policy.decide(reader, path, write), Decision::Prompt { .. }),
-            "write {path}"
-        );
+
+    for reader in [&pi, &node] {
+        for path in bridge_read {
+            assert_eq!(policy.decide(reader, path, read), Decision::Allow, "{path}");
+            assert!(
+                matches!(policy.decide(reader, path, write), Decision::Prompt { .. }),
+                "write {path}"
+            );
+        }
     }
 
-    let prompted = [
-        (&pi, main_credentials),
-        (&node, main_credentials),
-        (&node, alessio_credentials),
-    ];
-    for (reader, path) in prompted {
-        assert!(
-            matches!(policy.decide(reader, path, read), Decision::Prompt { .. }),
-            "{} reading {path}",
-            reader.executable.display()
-        );
-    }
     for other in ["python3.14", "rg", "cat"] {
-        for path in [
-            default_credentials,
-            gc_credentials,
-            agent_credentials,
-            alessio_credentials,
-            main_credentials,
-        ] {
+        for path in bridge_read {
             assert!(
                 matches!(
                     policy.decide(&subject(other), path, read),

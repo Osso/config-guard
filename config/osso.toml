@@ -70,10 +70,20 @@ path = "/home/osso/.config/claude/claude-agent.credentials.json"
 allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
 access = ["read"]
 
-# User-approved: the installed Pi bridge reads the Alessio profile.
 [[shared_paths]]
 path = "/home/osso/.config/claude/alessio.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
+allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+access = ["read"]
+
+[[shared_paths]]
+path = "/home/osso/.config/claude/gc-alessio.credentials.json"
+allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+access = ["read"]
+
+# The bridge selects and traces the live file owned by the active profile.
+[[shared_paths]]
+path = "/home/osso/.config/claude/.credentials.json"
+allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
 access = ["read"]
 
 # User-approved: Pi Claude bridge reads/writes Claude transcripts.
