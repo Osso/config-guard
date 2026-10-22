@@ -886,6 +886,12 @@ path = "/home/osso/.config/noctalia"
 owner = "quickshell"
 allowed_subjects = ["qs", "noctalia-shell"]
 
+# Generated theme colors are not private configuration.
+[[shared_paths]]
+path = "/home/osso/.config/noctalia/colors.json"
+allowed_subjects = ["*"]
+access = ["read", "write", "destructive-write"]
+
 [[owned_paths]]
 path = "/home/osso/.config/nix"
 owner = "nix"

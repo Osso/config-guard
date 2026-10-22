@@ -126,7 +126,8 @@ Local policy file:
 - [x] Share `$HOME/.config/claude/projects` for read and write by exact executable `$HOME/.local/share/pi/pi` (Pi Claude bridge transcripts), for read only by `$HOME/.local/share/pi.old/pi`, and `$HOME/.config/claude/sessions` for read and write by `/usr/bin/bash`.
 - [x] Share `$HOME/.config/gcloud` for read and write by `/usr/bin/python3.14` (the gcloud CLI interpreter) only with ancestor `$HOME/.local/share/pi/pi`; Pi-less Python and other subjects remain prompted.
 - [x] Share non-secret Claude config files `$HOME/.config/claude/.active-profile`, `settings.json`, and `.git/info/exclude` for read access by all subjects; writes stay protected and credential files (`*.credentials.json`) keep prompting dev tools.
-- [x] Leave `$HOME/.config/niri` unowned, with no helper-specific exceptions; allow all access kinds to `$HOME/.config/nano/nanorc` for all subjects while keeping unrelated Nano files and Noctalia configuration protected.
+- [x] Leave `$HOME/.config/niri` unowned, with no helper-specific exceptions; allow all access kinds to `$HOME/.config/nano/nanorc` for all subjects while keeping unrelated Nano files and other Noctalia configuration protected.
+- [x] Allow all subjects to read, write, and replace `$HOME/.config/noctalia/colors.json` without prompting; keep neighboring Noctalia files protected.
 - [x] Leave `$HOME/.local/share/gvfs-metadata` unowned for every subject and access kind; preserve explicitly protected sibling directories.
 
 CLI and deployment:

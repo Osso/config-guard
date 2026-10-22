@@ -27,6 +27,36 @@ fn osso_config_leaves_niri_configuration_unprotected() {
 }
 
 #[test]
+fn osso_config_shares_noctalia_colors() {
+    let policy = Policy::new(parse_osso_config());
+    for reader in ["node", "python3", "sed", "bash"] {
+        for access in [
+            AccessKind::Read,
+            AccessKind::Write,
+            AccessKind::DestructiveWrite,
+        ] {
+            assert_eq!(
+                policy.decide(
+                    &subject(reader),
+                    "/home/osso/.config/noctalia/colors.json",
+                    access
+                ),
+                Decision::Allow,
+                "{reader} {access:?} colors.json"
+            );
+            assert!(matches!(
+                policy.decide(
+                    &subject(reader),
+                    "/home/osso/.config/noctalia/colors.json.bak",
+                    access
+                ),
+                Decision::Prompt { .. }
+            ));
+        }
+    }
+}
+
+#[test]
 fn osso_config_keeps_noctalia_configuration_protected() {
     let policy = Policy::new(parse_osso_config());
     for access in [
