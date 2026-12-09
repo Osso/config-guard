@@ -253,7 +253,7 @@ fn prompt_on_policy_violation(
         prompt_key,
         subject,
         target_path,
-        super::read_wayland_env(pid),
+        super::read_prompt_env(pid),
         policy_decision.clone(),
     )?;
     super::log_audit_prompt_decision(

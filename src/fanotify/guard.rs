@@ -7,7 +7,7 @@ use super::{
     respond_and_close_event,
 };
 use crate::policy::{AccessKind, Decision, DecisionReason, ProcessSubject};
-use crate::process::read_wayland_env;
+use crate::process::read_prompt_env;
 use crate::prompt::{AncestryAuthorization, Prompt, PromptRequest};
 use anyhow::{Context, Result, anyhow};
 use libc::{POLLERR, POLLHUP, POLLIN, POLLNVAL, fanotify_event_metadata, poll, pollfd};
@@ -534,7 +534,7 @@ fn resolve_guard_action(
     prompt: &dyn Prompt,
     coordinator: &mut PromptCoordinator,
 ) -> GuardAction {
-    let env = read_wayland_env(pid);
+    let env = read_prompt_env(pid);
     if let Some(decision) = coordinator.immediate_decision(
         prompt,
         evaluation.prompt_key.as_ref(),

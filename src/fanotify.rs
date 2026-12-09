@@ -20,7 +20,7 @@ use crate::policy::{AccessKind, Decision, ProcessSubject};
 #[cfg(not(coverage))]
 use crate::process::ProcessIdentity;
 #[cfg(not(coverage))]
-use crate::process::{inspect_process, read_wayland_env};
+use crate::process::{inspect_process, read_prompt_env};
 use crate::prompt::Prompt;
 #[cfg(not(coverage))]
 use anyhow::Context;

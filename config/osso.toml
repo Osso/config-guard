@@ -58,53 +58,47 @@ access = ["read"]
 # write refreshed grants back to the named profiles.
 [[shared_paths]]
 path = "/home/osso/.config/claude/default.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+allowed_subjects = ["exe:/home/osso/.local/bin/pi-rust", "exe:/usr/bin/node"]
 access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/gc.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+allowed_subjects = ["exe:/home/osso/.local/bin/pi-rust", "exe:/usr/bin/node"]
 access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/claude-agent.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+allowed_subjects = ["exe:/home/osso/.local/bin/pi-rust", "exe:/usr/bin/node"]
 access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/alessio.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+allowed_subjects = ["exe:/home/osso/.local/bin/pi-rust", "exe:/usr/bin/node"]
 access = ["read", "write"]
 
 [[shared_paths]]
 path = "/home/osso/.config/claude/gc-alessio.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+allowed_subjects = ["exe:/home/osso/.local/bin/pi-rust", "exe:/usr/bin/node"]
 access = ["read", "write"]
 
 # Bridge named-profile writeback replaces each file atomically from this temp directory.
 [[shared_paths]]
 path = "/home/osso/.config/claude/.bridge-credentials-"
 path_prefix = true
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+allowed_subjects = ["exe:/home/osso/.local/bin/pi-rust", "exe:/usr/bin/node"]
 access = ["write"]
 
 # The bridge selects and traces the live file owned by the active profile.
 [[shared_paths]]
 path = "/home/osso/.config/claude/.credentials.json"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi", "exe:/usr/bin/node"]
+allowed_subjects = ["exe:/home/osso/.local/bin/pi-rust", "exe:/usr/bin/node"]
 access = ["read"]
 
 # User-approved: Pi Claude bridge reads/writes Claude transcripts.
 [[shared_paths]]
 path = "/home/osso/.config/claude/projects"
-allowed_subjects = ["exe:/home/osso/.local/share/pi/pi"]
+allowed_subjects = ["exe:/home/osso/.local/bin/pi-rust"]
 access = ["read", "write"]
-
-# Observed previous Pi runtime reading transcripts during runtime replacement.
-[[shared_paths]]
-path = "/home/osso/.config/claude/projects"
-allowed_subjects = ["exe:/home/osso/.local/share/pi.old/pi"]
-access = ["read"]
 
 # Midnight transcript compression runs zstd from a bash service.
 [[shared_paths]]
@@ -211,9 +205,11 @@ path = "/home/osso/.local/state/firefox"
 owner = "firefox"
 allowed_subjects = ["firefox-profile-backup"]
 
+# User-approved (2026-12-09): the installed Pi runs as /home/osso/.local/bin/pi-rust
+# (/home/osso/.local/bin/pi is a symlink to it); owners match the executable basename.
 [[owned_paths]]
 path = "/home/osso/.local/state/pi"
-owner = "pi"
+owner = "pi-rust"
 allowed_subjects = []
 
 # User-approved Pi control DB clients: Pyrun/system Python, dev Pi node, sqlite3, bun.
@@ -762,7 +758,7 @@ allowed_subjects = []
 # gcloud CLI runs as system python3.14; user-approved when launched by Pi.
 [[shared_paths]]
 path = "/home/osso/.config/gcloud"
-allowed_subjects = ["with-ancestor:exe:/usr/bin/python3.14|exe:/home/osso/.local/share/pi/pi"]
+allowed_subjects = ["with-ancestor:exe:/usr/bin/python3.14|exe:/home/osso/.local/bin/pi-rust"]
 access = ["read", "write"]
 
 [[owned_paths]]

@@ -8,14 +8,23 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
-#[cfg(not(coverage))]
-const WAYLAND_ENV_KEYS: &[&str] = &[
+/// Session keys forwarded to authd so it can reach the target Wayland/logind session.
+pub const WAYLAND_ENV_KEYS: &[&str] = &[
     "WAYLAND_DISPLAY",
     "XDG_RUNTIME_DIR",
     "XDG_SESSION_TYPE",
     "XDG_SESSION_ID",
     "DBUS_SESSION_BUS_ADDRESS",
 ];
+
+/// Pi tool-call context exported by pi to tool child processes. These values are
+/// attacker-controllable and display-only: they label the approval dialog and must
+/// never influence a policy decision, grant, cache key, or rule match.
+pub const PI_SESSION_ID_ENV: &str = "PI_SESSION_ID";
+pub const PI_TOOL_ENV: &str = "PI_TOOL";
+
+#[cfg(any(test, not(coverage)))]
+const PI_CONTEXT_ENV_KEYS: &[&str] = &[PI_SESSION_ID_ENV, PI_TOOL_ENV];
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ProcessAncestor {
@@ -146,30 +155,32 @@ fn strip_deleted_suffix(path: PathBuf) -> PathBuf {
     }
 }
 
-pub fn read_wayland_env(pid: i32) -> HashMap<String, String> {
-    read_wayland_env_from_procfs(pid)
+pub fn read_prompt_env(pid: i32) -> HashMap<String, String> {
+    read_prompt_env_from_procfs(pid)
 }
 
 #[cfg(not(coverage))]
-fn read_wayland_env_from_procfs(pid: i32) -> HashMap<String, String> {
+fn read_prompt_env_from_procfs(pid: i32) -> HashMap<String, String> {
     let path = PathBuf::from("/proc").join(pid.to_string()).join("environ");
     let Ok(bytes) = fs::read(path) else {
         return HashMap::new();
     };
 
-    select_wayland_env(&bytes)
+    select_prompt_env(&bytes)
 }
 
 #[cfg(coverage)]
-fn read_wayland_env_from_procfs(_pid: i32) -> HashMap<String, String> {
+fn read_prompt_env_from_procfs(_pid: i32) -> HashMap<String, String> {
     HashMap::new()
 }
 
 #[cfg(any(test, not(coverage)))]
-fn select_wayland_env(bytes: &[u8]) -> HashMap<String, String> {
+fn select_prompt_env(bytes: &[u8]) -> HashMap<String, String> {
     parse_environ(bytes)
         .into_iter()
-        .filter(|(key, _)| WAYLAND_ENV_KEYS.contains(&key.as_str()))
+        .filter(|(key, _)| {
+            WAYLAND_ENV_KEYS.contains(&key.as_str()) || PI_CONTEXT_ENV_KEYS.contains(&key.as_str())
+        })
         .collect()
 }
 
@@ -305,9 +316,9 @@ fn read_ancestor_processes(pid: i32) -> Vec<ProcessAncestor> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ProcessIdentity, parse_environ, select_wayland_env, strip_deleted_suffix};
+    use super::{ProcessIdentity, parse_environ, select_prompt_env, strip_deleted_suffix};
     #[cfg(coverage)]
-    use super::{inspect_process, read_wayland_env};
+    use super::{inspect_process, read_prompt_env};
     use std::path::PathBuf;
 
     #[test]
@@ -337,12 +348,26 @@ mod tests {
 
     #[test]
     fn wayland_environment_keeps_the_target_session_id() {
-        let env = select_wayland_env(
+        let env = select_prompt_env(
             b"WAYLAND_DISPLAY=wayland-1\0XDG_RUNTIME_DIR=/run/user/1000\0XDG_SESSION_ID=3\0IGNORED=value\0",
         );
 
         assert_eq!(env.get("XDG_SESSION_ID").map(String::as_str), Some("3"));
         assert!(!env.contains_key("IGNORED"));
+    }
+
+    #[test]
+    fn prompt_environment_keeps_display_only_pi_context() {
+        let env = select_prompt_env(
+            b"PI_SESSION_ID=0193f2a1-7c1e-7b55-9d0e-1f2a3b4c5d6e\0PI_TOOL=bash\0PI_OTHER=x\0",
+        );
+
+        assert_eq!(
+            env.get("PI_SESSION_ID").map(String::as_str),
+            Some("0193f2a1-7c1e-7b55-9d0e-1f2a3b4c5d6e")
+        );
+        assert_eq!(env.get("PI_TOOL").map(String::as_str), Some("bash"));
+        assert!(!env.contains_key("PI_OTHER"));
     }
 
     #[test]
@@ -386,6 +411,6 @@ mod tests {
     #[test]
     fn coverage_procfs_stubs_do_not_touch_proc() {
         assert!(inspect_process(999_999).is_err());
-        assert!(read_wayland_env(999_999).is_empty());
+        assert!(read_prompt_env(999_999).is_empty());
     }
 }

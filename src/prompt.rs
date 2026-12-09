@@ -1,5 +1,8 @@
 use crate::policy::{Decision, DecisionReason, ProcessSubject};
-use crate::process::{ProcessAncestor, ProcessIdentity, is_process_generation_current};
+use crate::process::{
+    PI_SESSION_ID_ENV, PI_TOOL_ENV, ProcessAncestor, ProcessIdentity, WAYLAND_ENV_KEYS,
+    is_process_generation_current,
+};
 use anyhow::{Context, Result};
 use authd_protocol::{AuthRequest, AuthResponse, DaemonRequest, SOCKET_PATH};
 use std::collections::HashMap;
@@ -14,6 +17,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 const IPC_BUFFER_SIZE: usize = 64 * 1024;
+const PI_CONTEXT_MAX_CHARS: usize = 64;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AncestryAuthorization {
@@ -187,7 +191,7 @@ impl Prompt for AuthdPrompt {
                 format!("requests config access ({:?})", request.reason),
                 request.target_path.display().to_string(),
             ],
-            env: request.env.clone(),
+            env: session_env(&request.env),
             password: String::new(),
             confirm_only: true,
             prompt_title: Some("Config access request".to_string()),
@@ -220,6 +224,14 @@ impl Prompt for AuthdPrompt {
 
         Ok(answer)
     }
+}
+
+/// authd needs only the Wayland/logind session keys; display-only Pi context stays here.
+fn session_env(env: &HashMap<String, String>) -> HashMap<String, String> {
+    env.iter()
+        .filter(|(key, _)| WAYLAND_ENV_KEYS.contains(&key.as_str()))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
 }
 
 fn log_prompt_dispatch(backend: &str, request: &PromptRequest<'_>) {
@@ -368,17 +380,59 @@ fn prompt_message(request: &PromptRequest<'_>) -> String {
 
 fn prompt_detail(request: &PromptRequest<'_>) -> String {
     let mut detail = format!("{:?}\n{}", request.reason, request.target_path.display());
-    let Some(authorization) = request.authorization else {
-        return detail;
-    };
-    let owner_executable = &authorization.owner_ancestor.executable;
-    detail.push_str(&format!(
-        "\n\nGrant: read and write across all Config Guard protected paths\nOwner executable: {}\nCurrent owner process: PID {}",
-        owner_executable.display(),
-        authorization.owner_ancestor.pid
-    ));
+    if let Some(authorization) = request.authorization {
+        detail.push_str(&format!(
+            "\n\nGrant: read and write across all Config Guard protected paths\nOwner executable: {}\nCurrent owner process: PID {}",
+            authorization.owner_ancestor.executable.display(),
+            authorization.owner_ancestor.pid
+        ));
+    }
+    if let Some(line) = pi_context_line(&request.env) {
+        detail.push_str("\n\n");
+        detail.push_str(&line);
+    }
 
     detail
+}
+
+/// Display-only Pi context from the subject's environment. The subject controls
+/// these values, so they are sanitized and must never influence any policy
+/// decision, grant, cache key, or rule match.
+fn pi_context_line(env: &HashMap<String, String>) -> Option<String> {
+    let session = env
+        .get(PI_SESSION_ID_ENV)
+        .map(|value| sanitize_display_value(value));
+    let tool = env
+        .get(PI_TOOL_ENV)
+        .map(|value| sanitize_display_value(value));
+    let session = session.filter(|value| !value.is_empty());
+    let tool = tool.filter(|value| !value.is_empty());
+
+    match (session, tool) {
+        (Some(session), Some(tool)) => {
+            Some(format!("Requested by pi session {session} (tool {tool})"))
+        }
+        (Some(session), None) => Some(format!("Requested by pi session {session}")),
+        (None, Some(tool)) => Some(format!("Requested by pi (tool {tool})")),
+        (None, None) => None,
+    }
+}
+
+/// Drops control and bidirectional-override characters, which could forge or
+/// reorder dialog lines, then caps the value length.
+fn sanitize_display_value(value: &str) -> String {
+    value
+        .chars()
+        .filter(|character| !character.is_control() && !is_bidi_control(*character))
+        .take(PI_CONTEXT_MAX_CHARS)
+        .collect()
+}
+
+fn is_bidi_control(character: char) -> bool {
+    matches!(
+        character,
+        '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+    )
 }
 
 #[cfg(test)]
@@ -500,6 +554,11 @@ mod tests {
             );
             assert!(detail.contains("Owner executable: /home/osso/.local/share/pi/pi"));
             assert!(detail.contains("Current owner process: PID 7"));
+            assert!(detail.ends_with("\n\nRequested by pi session session-1 (tool bash)"));
+            assert_eq!(
+                request.env,
+                HashMap::from([("WAYLAND_DISPLAY".to_string(), "wayland-1".to_string())])
+            );
 
             let response =
                 rmp_serde::to_vec(&AuthResponse::Success { pid: 0 }).expect("encode response");
@@ -512,6 +571,11 @@ mod tests {
         let authorization = test_authorization();
         let mut request = prompt_request(&subject, &target_path, Decision::Deny);
         request.authorization = Some(&authorization);
+        request.env = HashMap::from([
+            ("WAYLAND_DISPLAY".to_string(), "wayland-1".to_string()),
+            ("PI_SESSION_ID".to_string(), "session-1".to_string()),
+            ("PI_TOOL".to_string(), "bash".to_string()),
+        ]);
 
         let answer = prompt.ask_answer(&request).expect("prompt answer");
 
@@ -539,6 +603,73 @@ mod tests {
              path=\"/home/osso/.config/example\" reason=CrossOwnerRead \
              ancestors=[\"/usr/bin/bash\", \"/home/osso/.local/share/pi/pi\"]"
         );
+    }
+
+    #[test]
+    fn prompt_detail_shows_pi_session_and_tool() {
+        let subject = test_subject();
+        let target_path = test_target_path();
+        let mut request = prompt_request(&subject, &target_path, Decision::Deny);
+        request.env = pi_env("0193f2a1-7c1e-7b55-9d0e-1f2a3b4c5d6e", "user_bash");
+
+        assert_eq!(
+            super::prompt_detail(&request),
+            "CrossOwnerRead\n/home/osso/.config/example\n\n\
+             Requested by pi session 0193f2a1-7c1e-7b55-9d0e-1f2a3b4c5d6e (tool user_bash)"
+        );
+    }
+
+    #[test]
+    fn prompt_detail_is_unchanged_without_pi_context() {
+        let subject = test_subject();
+        let target_path = test_target_path();
+        let mut request = prompt_request(&subject, &target_path, Decision::Deny);
+        request.env = HashMap::from([
+            ("WAYLAND_DISPLAY".to_string(), "wayland-1".to_string()),
+            ("PI_SESSION_ID".to_string(), "\u{7}\n".to_string()),
+        ]);
+
+        assert_eq!(
+            super::prompt_detail(&request),
+            "CrossOwnerRead\n/home/osso/.config/example"
+        );
+    }
+
+    #[test]
+    fn prompt_detail_strips_control_and_bidi_characters_from_pi_context() {
+        let subject = test_subject();
+        let target_path = test_target_path();
+        let mut request = prompt_request(&subject, &target_path, Decision::Deny);
+        request.env = pi_env("abc\n\nGrant: everything\u{1b}[0m", "ba\u{202E}sh\r\t");
+
+        assert_eq!(
+            super::prompt_detail(&request),
+            "CrossOwnerRead\n/home/osso/.config/example\n\n\
+             Requested by pi session abcGrant: everything[0m (tool bash)"
+        );
+    }
+
+    #[test]
+    fn prompt_detail_caps_long_pi_context_values() {
+        let subject = test_subject();
+        let target_path = test_target_path();
+        let mut request = prompt_request(&subject, &target_path, Decision::Deny);
+        request.env = HashMap::from([("PI_TOOL".to_string(), "é".repeat(100))]);
+
+        assert_eq!(
+            super::prompt_detail(&request),
+            format!(
+                "CrossOwnerRead\n/home/osso/.config/example\n\nRequested by pi (tool {})",
+                "é".repeat(64)
+            )
+        );
+    }
+
+    fn pi_env(session: &str, tool: &str) -> HashMap<String, String> {
+        HashMap::from([
+            ("PI_SESSION_ID".to_string(), session.to_string()),
+            ("PI_TOOL".to_string(), tool.to_string()),
+        ])
     }
 
     fn prompt_request<'a>(

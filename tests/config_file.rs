@@ -304,16 +304,38 @@ fn osso_config_keeps_other_networkmanager_paths_owned() {
 }
 
 #[test]
-fn osso_config_allows_pi_state_access() {
+fn osso_config_allows_installed_pi_rust_state_access() {
+    use config_guard::policy::AccessKind::{Read, Write};
     let policy = Policy::new(parse_osso_config());
+    let pi_rust = exe_subject("/home/osso/.local/bin/pi-rust");
+    let old_pi = exe_subject("/home/osso/.local/share/pi/pi");
 
-    let decision = policy.decide(
-        &subject("pi"),
+    for path in [
+        "/home/osso/.local/state/pi/control.sqlite",
         "/home/osso/.local/state/pi/control.sqlite-wal",
-        config_guard::policy::AccessKind::Write,
-    );
-
-    assert_eq!(decision, Decision::Allow);
+        "/home/osso/.local/state/pi/sessions/x.jsonl",
+    ] {
+        for access in [Read, Write] {
+            assert_eq!(
+                policy.decide(&pi_rust, path, access),
+                Decision::Allow,
+                "pi-rust {access:?} {path}"
+            );
+        }
+    }
+    for access in [Read, Write] {
+        assert!(
+            matches!(
+                policy.decide(
+                    &old_pi,
+                    "/home/osso/.local/state/pi/sessions/x.jsonl",
+                    access
+                ),
+                Decision::Prompt { .. }
+            ),
+            "old pi {access:?}"
+        );
+    }
 }
 
 #[test]
@@ -495,7 +517,7 @@ fn osso_config_allows_observed_claude_credential_readers() {
     let policy = Policy::new(parse_osso_config());
     let read = config_guard::policy::AccessKind::Read;
     let write = config_guard::policy::AccessKind::Write;
-    let pi = exe_subject("/home/osso/.local/share/pi/pi");
+    let pi = exe_subject("/home/osso/.local/bin/pi-rust");
     let node = exe_subject("/usr/bin/node");
     let default_credentials = "/home/osso/.config/claude/default.credentials.json";
     let gc_credentials = "/home/osso/.config/claude/gc.credentials.json";
@@ -543,6 +565,17 @@ fn osso_config_allows_observed_claude_credential_readers() {
         policy.decide(&subject("python3.14"), writeback_temp, write),
         Decision::Prompt { .. }
     ));
+
+    let old_pi = exe_subject("/home/osso/.local/share/pi/pi");
+    for access in [read, write] {
+        assert!(
+            matches!(
+                policy.decide(&old_pi, default_credentials, access),
+                Decision::Prompt { .. }
+            ),
+            "old pi {access:?} {default_credentials}"
+        );
+    }
 
     for other in ["python3.14", "rg", "cat"] {
         for path in bridge_read {
@@ -593,12 +626,20 @@ fn osso_config_allows_pi_claude_transcripts_and_bash_session_records() {
     for access in [read, write] {
         assert_eq!(
             policy.decide(
-                &exe_subject("/home/osso/.local/share/pi/pi"),
+                &exe_subject("/home/osso/.local/bin/pi-rust"),
                 transcript,
                 access
             ),
             Decision::Allow
         );
+        assert!(matches!(
+            policy.decide(
+                &exe_subject("/home/osso/.local/share/pi/pi"),
+                transcript,
+                access
+            ),
+            Decision::Prompt { .. }
+        ));
         assert_eq!(
             policy.decide(&subject("bash"), session_record, access),
             Decision::Allow
@@ -615,44 +656,12 @@ fn osso_config_allows_pi_claude_transcripts_and_bash_session_records() {
 }
 
 #[test]
-fn osso_config_allows_previous_pi_transcript_reads_only() {
-    let policy = Policy::new(parse_osso_config());
-    let previous_pi = exe_subject("/home/osso/.local/share/pi.old/pi");
-    let transcript = "/home/osso/.config/claude/projects/-tmp-pi-endturn-probe/2e898904-7768-43d5-9246-123d5c0a88af.jsonl";
-    assert_eq!(
-        policy.decide(
-            &previous_pi,
-            transcript,
-            config_guard::policy::AccessKind::Read
-        ),
-        Decision::Allow
-    );
-    for access in [
-        config_guard::policy::AccessKind::Write,
-        config_guard::policy::AccessKind::DestructiveWrite,
-    ] {
-        assert!(matches!(
-            policy.decide(&previous_pi, transcript, access),
-            Decision::Prompt { .. }
-        ));
-    }
-    assert!(matches!(
-        policy.decide(
-            &previous_pi,
-            "/home/osso/.config/claude/.credentials.json",
-            config_guard::policy::AccessKind::Read
-        ),
-        Decision::Prompt { .. }
-    ));
-}
-
-#[test]
 fn osso_config_allows_pi_launched_gcloud_python() {
     let policy = Policy::new(parse_osso_config());
     let read = config_guard::policy::AccessKind::Read;
     let write = config_guard::policy::AccessKind::Write;
     let active_config = "/home/osso/.config/gcloud/active_config";
-    let pi = "/home/osso/.local/share/pi/pi";
+    let pi = "/home/osso/.local/bin/pi-rust";
 
     for access in [read, write] {
         assert_eq!(
@@ -669,6 +678,14 @@ fn osso_config_allows_pi_launched_gcloud_python() {
         ));
         assert!(matches!(
             policy.decide(&subject_with_ancestor("node", pi), active_config, access),
+            Decision::Prompt { .. }
+        ));
+        assert!(matches!(
+            policy.decide(
+                &subject_with_ancestor("python3.14", "/home/osso/.local/share/pi/pi"),
+                active_config,
+                access
+            ),
             Decision::Prompt { .. }
         ));
     }

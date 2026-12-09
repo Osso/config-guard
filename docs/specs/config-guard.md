@@ -36,6 +36,7 @@ Audit and guard runtime:
 - [x] In guard mode, continue servicing watched-path permission events while a prompt is active so prompt helpers can read watched files without deadlocking the original access.
 - [x] Wait up to 35 seconds for authd's bounded authorization-service response before applying the configured default decision.
 - [x] Forward the target process's `XDG_SESSION_ID` so authd can verify and recover the exact locked session.
+- [x] When the subject process environment has `PI_SESSION_ID` and/or `PI_TOOL`, append `Requested by pi session <id> (tool <tool>)` to the authd dialog detail. These values are display-only: the subject controls them, so drop control and bidirectional-override characters, cap each value at 64 characters, do not forward them to authd as environment, and never use them for policy decisions, grants, prompt-cache keys, or rule matching.
 - [x] Keep `FORBID audit` specific to audit mode; guard violations use `FORBID guard`.
 - [x] In guard mode, block an open when the prompt explicitly denies it.
 - [x] Reuse ordinary Allow or Deny prompt answers for the same verified process generation, access kind, and reason across policy scopes.
@@ -122,9 +123,10 @@ Local policy file:
 - [x] Allow Claude-spawned shell helpers for configured Claude paths when the Claude ancestor rule matches.
 - [x] Allow Claude-spawned snapshot helpers covered by the local policy, including Claude-spawned `zsh` reading `$HOME/.config/claude/shell-snapshots`; `zsh` without a Claude ancestor remains prompted.
 - [x] Share `$HOME/.local/state/pi/control.sqlite*` (database, `-wal`, `-shm`) for read and write by user-approved clients: uv-managed Python under `$HOME/.local/share/uv/python/`, `/usr/bin/python3.14`, `/usr/bin/node`, `/usr/bin/sqlite3`, and `$HOME/.local/bin/bun`; destructive writes, other `$HOME/.local/state/pi` files, and other subjects remain prompted.
-- [x] Share Claude bridge credentials for read only: `default.credentials.json`, `gc.credentials.json`, `claude-agent.credentials.json`, `alessio.credentials.json`, `gc-alessio.credentials.json`, and the live `.credentials.json` by exact executables `$HOME/.local/share/pi/pi` and `/usr/bin/node`. The same executables may write the five named profile files and the bridge's atomic-writeback temp directories `$HOME/.config/claude/.bridge-credentials-*`. Writes to `.credentials.json` and other subjects remain prompted.
-- [x] Share `$HOME/.config/claude/projects` for read and write by exact executable `$HOME/.local/share/pi/pi` (Pi Claude bridge transcripts), for read only by `$HOME/.local/share/pi.old/pi`, and `$HOME/.config/claude/sessions` for read and write by `/usr/bin/bash`.
-- [x] Share `$HOME/.config/gcloud` for read and write by `/usr/bin/python3.14` (the gcloud CLI interpreter) only with ancestor `$HOME/.local/share/pi/pi`; Pi-less Python and other subjects remain prompted.
+- [x] Protect `$HOME/.local/state/pi` for owner `pi-rust`, the basename of the installed Pi executable `$HOME/.local/bin/pi-rust` (`$HOME/.local/bin/pi` is a symlink to it), so installed Pi reads and writes its state, including `control.sqlite` and `sessions/`, without prompting.
+- [x] Share Claude bridge credentials for read only: `default.credentials.json`, `gc.credentials.json`, `claude-agent.credentials.json`, `alessio.credentials.json`, `gc-alessio.credentials.json`, and the live `.credentials.json` by exact executables `$HOME/.local/bin/pi-rust` and `/usr/bin/node`. The same executables may write the five named profile files and the bridge's atomic-writeback temp directories `$HOME/.config/claude/.bridge-credentials-*`. Writes to `.credentials.json` and other subjects remain prompted.
+- [x] Share `$HOME/.config/claude/projects` for read and write by exact executable `$HOME/.local/bin/pi-rust` (Pi Claude bridge transcripts), and `$HOME/.config/claude/sessions` for read and write by `/usr/bin/bash`.
+- [x] Share `$HOME/.config/gcloud` for read and write by `/usr/bin/python3.14` (the gcloud CLI interpreter) only with ancestor `$HOME/.local/bin/pi-rust`; Pi-less Python and other subjects remain prompted.
 - [x] Share non-secret Claude config files `$HOME/.config/claude/.active-profile`, `settings.json`, and `.git/info/exclude` for read access by all subjects; writes stay protected and credential files (`*.credentials.json`) keep prompting dev tools.
 - [x] Leave `$HOME/.config/niri` unowned, with no helper-specific exceptions; allow all access kinds to `$HOME/.config/nano/nanorc` for all subjects while keeping unrelated Nano files and other Noctalia configuration protected.
 - [x] Allow all subjects to read, write, and replace `$HOME/.config/noctalia/colors.json` without prompting; keep neighboring Noctalia files protected.
@@ -167,7 +169,7 @@ CLI and deployment:
 - `src/fanotify/event.rs` - fanotify metadata parsing, pidfd process-generation extraction, event target/object identity, and descriptor cleanup.
 - `src/fanotify/watch.rs` - audit mount marks and guard tree-mark installation.
 - `src/policy.rs` - policy config types, subject matching, ownership checks, sensitive-path checks, shared-path checks, and prompt decisions.
-- `src/process.rs` - `/proc` process inspection, process subject extraction, command parsing, ancestor discovery, and Wayland/logind session environment reads.
+- `src/process.rs` - `/proc` process inspection, process subject extraction, command parsing, ancestor discovery, and Wayland/logind session plus display-only Pi context environment reads.
 - `src/prompt.rs` - authd and command prompt adapters plus explicit, default, and transient answer provenance.
 - `src/systemd_notify.rs` - systemd readiness notification transport and socket addressing.
 - `src/learning.rs` - audit observation aggregation and learned TOML output for candidate owned paths.
@@ -191,12 +193,12 @@ CLI and deployment:
 - `tests/deployment.rs` - static audit-mode unit and deploy activation-script contract.
 - `src/fanotify.rs` unit tests - mode masks, merged close classification, overflow handling, scope filtering, unknown-subject evaluation, directory walking, and excluded-tree behavior.
 - `src/fanotify/tests/ancestry_authorization.rs` - explicit Allow and Deny ancestry reuse across helper generations and scopes, transient-deny non-reuse, and exact helper/owner executable key isolation.
-- `src/prompt.rs` unit tests - authd confirmation-decline versus unavailable-response provenance and default behavior.
+- `src/prompt.rs` unit tests - authd confirmation-decline versus unavailable-response provenance and default behavior; Pi context detail line presence, absence, sanitization, length cap, and exclusion from authd environment.
 - `src/fanotify/audit_identity.rs` unit tests - queued identities, bounded eviction, PID-generation replacement, take-on-close, and failed-open invalidation.
 - `src/fanotify/audit_process.rs` unit tests - exec-identity TTL, capacity eviction, dynamic-loader handling, pidfs validation, and pidfd generation isolation.
 - `src/systemd_notify.rs` unit tests - readiness message delivery over the systemd notification socket.
 - `src/main.rs` unit tests - authd service timeout defaults for prompt-capable commands.
-- `src/process.rs` unit tests - target Wayland/logind session environment selection.
+- `src/process.rs` unit tests - target Wayland/logind session and Pi context environment selection.
 
 ## Known gaps (current cycle)
 
